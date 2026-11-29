@@ -386,13 +386,28 @@ When you change `sw.js` itself, bump the `CACHE` constant (`salon-shell-v3` → 
 
 ### GitHub Pages (used by the installer)
 
-`install.html` + n8n take care of this automatically. For a manual deployment:
+`install.html` + n8n take care of this automatically. For a manual deployment there are two modes.
+
+**A. Per-client repository (installer default)** — the installer writes `config.js` into the repository:
 
 1. Create the repository from this template (or push the front-end files to a new repository).
 2. **Settings → Pages** → Source: **Deploy from a branch** → `main` / `/ (root)`.
 3. Leave the default `https://<user>.github.io/<repo>/` URL, or add a custom domain and enable
    **Enforce HTTPS** (a `CNAME` file is created in the repository root).
-4. Open the site; while `config.js` is missing it shows the activation banner with a link to `install.html`.
+4. Open the site.
+
+**B. Demo / custom domain (this repository)** — `config.js` is generated at deploy time and never committed:
+
+1. **Settings → Pages** → Source: **GitHub Actions**.
+2. **Settings → Secrets and variables → Actions → Variables** add `SUPABASE_URL`,
+   `SUPABASE_ANON_KEY`, `SALON_NAME` and `GOOGLE_CLIENT_ID`.
+3. `.github/workflows/pages.yml` copies only the public site files, writes `config.js` from those
+   variables and deploys. When the two Supabase variables are absent (a fresh copy of the template)
+   the job is skipped, so branch deployments are unaffected.
+4. Re-run the workflow after changing a variable; no commit is needed.
+
+> Only browser-safe values go in the variables: `config.js` is public. Never add a `service_role`
+> key or a database password there.
 
 The repository must be **public** for two reasons: GitHub Free only serves Pages from public repositories,
 and the installer's OAuth token can only generate a repository from a **public** template. The workflow
@@ -400,11 +415,6 @@ deletes the template-only `CNAME` and `install.html` from every generated reposi
 is served from its own `/<repo>/` path and cannot claim `salon.awj-bh.com`.
 
 The repository ships a `.nojekyll` file so GitHub Pages serves the files as-is (no Jekyll build step).
-
-> **A Pages site built from `main` has no `config.js`** (it is git-ignored), so it shows the activation
-> banner. That is correct for the template. To keep a working demo, publish it from a separate `demo`
-> branch that adds `config.js` (never merge that commit into `main`), or upload the demo to Hostinger
-> with `config.js`.
 
 ### Hostinger (alternative)
 

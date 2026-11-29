@@ -25,6 +25,10 @@ concurrency:
 
 jobs:
   deploy:
+    # Client repositories created from this template already contain a
+    # config.js written by the installer and have no variables, so the job is
+    # skipped there and Pages keeps deploying from the branch.
+    if: vars.SUPABASE_URL != '' && vars.SUPABASE_ANON_KEY != ''
     runs-on: ubuntu-latest
     environment:
       name: github-pages
