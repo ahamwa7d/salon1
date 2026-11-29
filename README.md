@@ -576,6 +576,25 @@ Troubleshooting:
 Restore needs the current `schema.sql`. On an older database, run it again from the SQL Editor; the
 script is idempotent and adds `admin_restore_backup` without touching existing data.
 
+Readiness check (no secret, no write):
+
+```bash
+npm run verify:backup
+```
+
+It reads the local `config.js`, confirms the project answers, confirms `admin_restore_backup` is
+deployed (a `PGRST202` 404 means the schema is missing on **that** project), checks the OAuth client id
+shape and confirms the built `index.html` / `js/app.min.js` contain the backup UI and restore call.
+To apply the schema to the project `config.js` already points at:
+
+```bash
+npm run apply-schema   # asks for a sbp_ token, then offers the configured ref
+```
+
+> Applying `schema.sql` to the seller's licensing project (`salon_licenses` lives there) does **not**
+> add the function to a salon site. Each salon has its own Supabase project; run the schema on the
+> project ref inside that site's `config.js`.
+
 ---
 
 ## 6. VAT accounting notes

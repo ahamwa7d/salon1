@@ -41,9 +41,32 @@ export function projectRef(value) {
   return ''
 }
 
+/**
+ * Read the Supabase URL from the local (untracked) config.js so the prompt can
+ * offer the project the website actually uses. Returns '' when the file is
+ * missing or still holds placeholders.
+ */
+export function localProjectRef(configSource) {
+  const source = String(configSource || '')
+  const match = source.match(/SUPABASE_URL\s*:\s*['"]([^'"]+)['"]/) ||
+    source.match(/url\s*:\s*['"]([^'"]+)['"]/)
+  return match ? projectRef(match[1]) : ''
+}
+
 export function normalizeToken(value) {
   const token = String(value || '').trim()
   return token.startsWith('sbp_') ? token : ''
+}
+
+/**
+ * PostgREST answers PGRST202 when a function is missing from its schema cache.
+ * Any other response (200, 401/403 permission denied, 400 not_admin) proves the
+ * function is deployed; anonymous callers are supposed to be rejected.
+ */
+export function restoreRpcAvailable(result) {
+  if (!result) return false
+  const code = result.data && typeof result.data === 'object' ? result.data.code : ''
+  return !(result.status === 404 && code === 'PGRST202')
 }
 
 async function main() {
@@ -61,7 +84,13 @@ async function main() {
     const token = normalizeToken(process.env.SUPABASE_ACCESS_TOKEN || (await ask('Supabase access token (sbp_…): ')))
     if (!token) throw new Error('التوكن غير صالح. يجب أن يبدأ بـ sbp_.')
 
-    const ref = projectRef(process.env.SUPABASE_PROJECT_REF || (await ask('Project ref (أو رابط المشروع): ')))
+    // Offer the project this deployment already points at (config.js is local).
+    let configuredRef = ''
+    try {
+      configuredRef = localProjectRef(await readFile(path.join(root, 'config.js'), 'utf8'))
+    } catch { /* no local config.js: fine */ }
+    const refHint = configuredRef ? ' [' + configuredRef + ']' : ''
+    const ref = projectRef(process.env.SUPABASE_PROJECT_REF || (await ask('Project ref (أو رابط المشروع)' + refHint + ': ', configuredRef)))
     if (!ref) throw new Error('معرّف المشروع غير صحيح.')
 
     console.log('\nجارٍ قراءة المشروع…')
@@ -73,6 +102,13 @@ async function main() {
     console.log('\nجارٍ تطبيق المخطط (' + sql.split('\n').length + ' سطرًا)…')
     await runSql({ token, ref, sql })
     console.log('  ✅ تم تنفيذ المخطط.')
+
+    // PostgREST caches function signatures; make the new RPC visible immediately.
+    try {
+      await runSql({ token, ref, sql: "notify pgrst, 'reload schema';" })
+    } catch (error) {
+      console.log('  ⚠️ تعذّر إعادة تحميل schema cache: ' + (error && error.message))
+    }
 
     console.log('\nجارٍ التحقق من الدوال العامة…')
     const url = 'https://' + ref + '.supabase.co'
@@ -97,6 +133,11 @@ async function main() {
         headers: { apikey: anon, Authorization: 'Bearer ' + anon }
       })
       console.log('  bucket branding: ' + (buckets.ok ? '✅ موجود' : '❌ ' + buckets.status))
+
+      const restore = await rpc(url, anon, 'admin_restore_backup', { p_payload: {} })
+      console.log('  admin_restore_backup: ' + (restoreRpcAvailable(restore)
+        ? '✅ موجودة ومحمية (' + restore.status + ')'
+        : '❌ غير موجودة — أعد تشغيل المخطط'))
     }
 
     console.log('\nتم. افتح الموقع وأعد تحميله (Ctrl+F5) لرؤية الهوية الجديدة.')

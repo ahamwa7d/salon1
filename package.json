@@ -11,7 +11,8 @@
     "new-client": "node setup/new-client.mjs",
     "apply-schema": "node setup/apply-schema.mjs",
     "configure": "node setup/configure-site.mjs",
-    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs"
+    "verify:backup": "node setup/verify-backup.mjs",
+    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
