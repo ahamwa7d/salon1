@@ -544,12 +544,34 @@ Privacy rules of the feature:
 
 Google Cloud setup (once for the seller):
 
-1. Create an OAuth **Web application** client, add the site origin (for example
-   `https://salon.awj-bh.com`) to **Authorised JavaScript origins**, and enable the **Google Sheets
-   API** and **Google Drive API**.
-2. Put the client ID into `config.js` as `GOOGLE_CLIENT_ID`, or into the n8n **Config Variables** node
-   (the installer writes it into every client `config.js`).
-3. While the OAuth consent screen is in *Testing*, add the manager's Google address as a test user.
+1. Create an OAuth **Web application** client and enable the **Google Sheets API** and **Google Drive
+   API** in the same project.
+2. Add every exact origin (scheme + host + port, no path and no trailing slash) to **Authorised
+   JavaScript origins**:
+   - `http://localhost:8000` and/or `http://127.0.0.1:8000` for local testing,
+   - `https://salon.awj-bh.com` for production,
+   - each client domain that will show the backup button.
+   Google matches the origin exactly; `origin_mismatch` means the origin is missing.
+3. Put the client ID into `config.js` as `GOOGLE_CLIENT_ID`, or into the n8n **Config Variables** node
+   `google_client_id` (the installer writes it into every client `config.js`).
+4. While the OAuth consent screen is in *Testing*, add the manager's Google address under **Test users**.
+   Otherwise Google returns `access_denied` ("app not verified"). Test-user grants expire after 7 days;
+   publish the app for long-term use.
+
+Local test: serve the folder over HTTP (`npx --yes http-server . -p 8000 -c-1`), open
+`http://localhost:8000/admin.html`, sign in, then **الإدارة → النسخ الاحتياطي**. Opening `index.html`
+from the file system (`file://`) cannot use Google sign-in.
+
+Troubleshooting:
+
+- `origin_mismatch` / "Access blocked": add the exact origin (including the port) to Authorised
+  JavaScript origins and wait a few minutes.
+- `access_denied`: add the signed-in address to **Test users** or publish the consent screen.
+- `invalid_client`: the client ID is wrong, deleted, or belongs to another Google Cloud project.
+- "The file cannot be accessed" (403/404): sign in with the Google account that created the backup;
+  `drive.file` cannot open files created by another app or account.
+- "The database needs an update" (`db_outdated`): apply the current `schema.sql` to the salon project,
+  then run `notify pgrst, 'reload schema';`.
 
 Restore needs the current `schema.sql`. On an older database, run it again from the SQL Editor; the
 script is idempotent and adds `admin_restore_backup` without touching existing data.
