@@ -359,6 +359,17 @@ node count and `google_client_id`. The workflow stays **inactive**; activate it 
 `Config Variables` placeholders are filled. `opencode.json`, `.n8n.local.json` and `backups/` are
 git-ignored so an API key or a workflow export never reaches GitHub.
 
+Check what the workflow still needs (no secret is printed):
+
+```bash
+npm run verify:workflow
+```
+
+It lists the six required Config Variables (`master_supabase_url`, `master_service_role_key`,
+`github_client_id`, `github_client_secret`, `evo_instance`, `evo_apikey`), whether the HTTP Basic Auth
+credential is attached to **4. Supabase Exchange Token**, and whether the webhook is active. Exit code
+is 1 until everything is in place.
+
 Nothing else is client-specific: the salon name, logo, contact details, social links, SEO text and the
 three legal pages all live in the `settings` table and are edited from the dashboard. Every installation
 has its own repository and its own Supabase project, so no data is ever shared.

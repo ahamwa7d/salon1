@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { isPlaceholder, readAssignments, inspectWorkflow, REQUIRED } from './verify-workflow.mjs'
+
+const ID = '890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com'
+
+function workflow(overrides = {}) {
+  const values = Object.assign({
+    master_supabase_url: 'https://abcdefghijklmnopqrst.supabase.co',
+    master_service_role_key: 'eyJhbGciOi-real',
+    github_client_id: 'Iv1.abc123',
+    github_client_secret: 'ghs_real',
+    evo_instance: 'salon-demo',
+    evo_apikey: 'evo-real',
+    organization_id: '',
+    google_client_id: ID
+  }, overrides)
+  return {
+    id: 'wf1',
+    name: 'Salon Complete 1-Click OAuth Auto Installer',
+    active: false,
+    nodes: [
+      {
+        name: 'Config Variables',
+        type: 'n8n-nodes-base.set',
+        parameters: { assignments: { assignments: Object.entries(values).map(([name, value]) => ({ name, value })) } }
+      },
+      {
+        name: '4. Supabase Exchange Token',
+        type: 'n8n-nodes-base.httpRequest',
+        parameters: {},
+        credentials: { httpBasicAuth: { id: 'c1', name: 'Supabase OAuth' } }
+      },
+      {
+        name: 'Webhook Trigger',
+        type: 'n8n-nodes-base.webhook',
+        parameters: { path: 'salon-auto-install' }
+      }
+    ]
+  }
+}
+
+test('isPlaceholder spots the YOUR_… and empty defaults', () => {
+  assert.equal(isPlaceholder('YOUR_MASTER_SERVICE_ROLE_KEY'), true)
+  assert.equal(isPlaceholder('https://YOUR_MASTER_PROJECT.supabase.co'), true)
+  assert.equal(isPlaceholder(''), true)
+  assert.equal(isPlaceholder(undefined), true)
+  assert.equal(isPlaceholder('https://real.supabase.co'), false)
+  assert.equal(isPlaceholder("={{ 'Sln@' + Math.random() }}"), false)
+})
+
+test('readAssignments maps Config Variables to plain values', () => {
+  const values = readAssignments(workflow().nodes)
+  assert.equal(values.github_client_id, 'Iv1.abc123')
+  assert.equal(Object.keys(values).length, 8)
+})
+
+test('inspectWorkflow reports a fully configured workflow as ready', () => {
+  const info = inspectWorkflow(workflow())
+  assert.deepEqual(info.missing, [])
+  assert.equal(info.googleClientId, true)
+  assert.equal(info.supabaseOAuthCredential, true)
+  assert.equal(info.webhookPath, 'salon-auto-install')
+  assert.equal(info.active, false)
+})
+
+test('inspectWorkflow lists every placeholder that is still missing', () => {
+  const info = inspectWorkflow(workflow({
+    master_supabase_url: 'https://YOUR_MASTER_PROJECT.supabase.co',
+    master_service_role_key: 'YOUR_MASTER_SERVICE_ROLE_KEY',
+    evo_apikey: ''
+  }))
+  assert.deepEqual(info.missing.sort(), ['evo_apikey', 'master_service_role_key', 'master_supabase_url'].sort())
+  assert.equal(info.missing.length, 3)
+})
+
+test('inspectWorkflow notices a missing Supabase OAuth credential', () => {
+  const wf = workflow()
+  wf.nodes = wf.nodes.map((n) => (n.name === '4. Supabase Exchange Token' ? { ...n, credentials: undefined } : n))
+  const info = inspectWorkflow(wf)
+  assert.equal(info.supabaseOAuthCredential, false)
+})
+
+test('every required variable is also a real Config Variable name', () => {
+  const names = Object.keys(readAssignments(workflow().nodes))
+  for (const name of REQUIRED) assert.ok(names.includes(name), name + ' is missing from the fixture')
+})

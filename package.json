@@ -13,7 +13,8 @@
     "configure": "node setup/configure-site.mjs",
     "deploy:workflow": "node setup/upload-workflow.mjs",
     "verify:backup": "node setup/verify-backup.mjs",
-    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs"
+    "verify:workflow": "node setup/verify-workflow.mjs",
+    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs setup/verify-workflow.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
