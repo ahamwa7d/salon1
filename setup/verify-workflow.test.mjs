@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isPlaceholder, readAssignments, inspectWorkflow, REQUIRED } from './verify-workflow.mjs'
+import { isPlaceholder, readAssignments, inspectWorkflow, checkMasterProject, REQUIRED } from './verify-workflow.mjs'
 
 const ID = '890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com'
 
@@ -84,4 +84,42 @@ test('inspectWorkflow notices a missing Supabase OAuth credential', () => {
 test('every required variable is also a real Config Variable name', () => {
   const names = Object.keys(readAssignments(workflow().nodes))
   for (const name of REQUIRED) assert.ok(names.includes(name), name + ' is missing from the fixture')
+})
+
+const reply = (status, body) => async () => ({ status, json: async () => body })
+
+test('checkMasterProject accepts a readable licence table', async () => {
+  const result = await checkMasterProject({
+    url: 'https://master.supabase.co',
+    key: 'sb_secret_test',
+    fetchImpl: reply(200, [{ license_key: 'TEST-1234', status: 'active' }])
+  })
+  assert.deepEqual(result, { ok: true, count: 1, hasTest: true })
+})
+
+test('checkMasterProject flags a readable table without the test licence', async () => {
+  const result = await checkMasterProject({
+    url: 'https://master.supabase.co',
+    key: 'sb_secret_test',
+    fetchImpl: reply(200, [{ license_key: 'OTHER', status: 'active' }])
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.hasTest, false)
+})
+
+test('checkMasterProject recognises missing grants and a missing table', async () => {
+  const grants = await checkMasterProject({ url: 'https://x.supabase.co', key: 'k', fetchImpl: reply(403, { code: '42501' }) })
+  assert.deepEqual(grants, { ok: false, status: 403, reason: 'grants' })
+  const table = await checkMasterProject({ url: 'https://x.supabase.co', key: 'k', fetchImpl: reply(404, { code: 'PGRST205' }) })
+  assert.deepEqual(table, { ok: false, status: 404, reason: 'table' })
+})
+
+test('checkMasterProject reports missing values and network errors', async () => {
+  assert.deepEqual(await checkMasterProject({ url: '', key: 'k' }), { ok: false, reason: 'missing' })
+  const failed = await checkMasterProject({
+    url: 'https://x.supabase.co',
+    key: 'k',
+    fetchImpl: async () => { throw new Error('offline') }
+  })
+  assert.deepEqual(failed, { ok: false, reason: 'offline' })
 })

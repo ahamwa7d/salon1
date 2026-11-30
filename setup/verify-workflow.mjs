@@ -50,8 +50,7 @@ export function readAssignments(nodes) {
 }
 
 /** Summarise one worklow without exposing secret values. */
-export function inspectWorkflow(workflow) {
-  const values = readAssignments(workflow.nodes)
+export function inspectWorkflow(workflow) {  const values = readAssignments(workflow.nodes)
   const missing = REQUIRED.filter((name) => isPlaceholder(values[name]))
   const optional = OPTIONAL.filter((name) => isPlaceholder(values[name]))
   const supabaseNode = (workflow.nodes || []).find((n) => n.name === '4. Supabase Exchange Token')
@@ -66,6 +65,33 @@ export function inspectWorkflow(workflow) {
     organizationId: isPlaceholder(values.organization_id) ? '' : String(values.organization_id),
     supabaseOAuthCredential: Boolean(supabaseNode && supabaseNode.credentials && Object.keys(supabaseNode.credentials).length),
     webhookPath: webhook && webhook.parameters ? String(webhook.parameters.path || '') : ''
+  }
+}
+
+/**
+ * Read the licence table with the workflow's own master key. The n8n workflow
+ * cannot start without this call, so a 403 here is a real blocker even when
+ * every Config Variable is filled.
+ */
+export async function checkMasterProject({ url, key, licenseKey = 'TEST-1234', fetchImpl = fetch } = {}) {
+  if (!url || !key) return { ok: false, reason: 'missing' }
+  const headers = { apikey: key, Authorization: 'Bearer ' + key }
+  try {
+    const res = await fetchImpl(String(url).replace(/\/+$/, '') + '/rest/v1/salon_licenses?select=license_key,status&limit=5', { headers })
+    let body = null
+    try { body = await res.json() } catch { body = null }
+    if (res.status === 200) {
+      const rows = Array.isArray(body) ? body : []
+      return { ok: true, count: rows.length, hasTest: rows.some((row) => row && row.license_key === licenseKey) }
+    }
+    const code = body && body.code ? String(body.code) : ''
+    return {
+      ok: false,
+      status: res.status,
+      reason: code === '42501' ? 'grants' : (code === 'PGRST205' ? 'table' : (code || 'http'))
+    }
+  } catch (error) {
+    return { ok: false, reason: error && error.message }
   }
 }
 
@@ -112,11 +138,29 @@ async function main() {
     (info.supabaseOAuthCredential ? '✅ مربوط' : '❌ غير مربوط — أضفه من واجهة n8n'))
   console.log('  ملاحظة: supabase_client_id/secret في Config Variables للتوثيق فقط؛ العقدة 4 تستخدم الاعتماد.')
 
-  const problems = info.missing.length + (info.supabaseOAuthCredential ? 0 : 1) + (info.googleClientId ? 0 : 1)
+  const values = readAssignments(full.nodes)
+  const master = await checkMasterProject({ url: values.master_supabase_url, key: values.master_service_role_key })
+  let masterLine
+  if (master.ok) {
+    masterLine = master.hasTest
+      ? '✅ الجدول يُقرأ ورخصة TEST-1234 موجودة (' + master.count + ' صفوف)'
+      : '⚠️ الجدول يُقرأ لكن رخصة TEST-1234 غير موجودة — أضفها قبل التجربة'
+  } else if (master.reason === 'grants') {
+    masterLine = '❌ 403 — صلاحيات service_role ناقصة: شغّل supabase/salon-licenses.sql على هذا المشروع'
+  } else if (master.reason === 'table') {
+    masterLine = '❌ الجدول salon_licenses غير موجود: شغّل supabase/salon-licenses.sql'
+  } else {
+    masterLine = '❌ ' + (master.status ? 'HTTP ' + master.status + ' ' : '') + master.reason
+  }
+  console.log('  مشروع التراخيص (salon_licenses): ' + masterLine)
+
+  const problems = info.missing.length + (info.supabaseOAuthCredential ? 0 : 1) + (info.googleClientId ? 0 : 1) + (master.ok ? 0 : 1)
   console.log('')
   if (problems) {
     console.log('  النتيجة: ' + problems + ' عنصرًا ناقصًا قبل تشغيل التهيئة الحقيقي.')
     process.exitCode = 1
+  } else if (!master.hasTest) {
+    console.log('  النتيجة: القيم والاعتمادات جاهزة؛ أضف رخصة TEST-1234 ثم فعّل الورك فلو.')
   } else if (!info.active) {
     console.log('  النتيجة: كل القيم موجودة. فعّل الورك فلو من واجهة n8n ليعمل الـ webhook.')
   } else {
