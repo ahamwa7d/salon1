@@ -94,7 +94,7 @@ test('checkMasterProject accepts a readable licence table', async () => {
     key: 'sb_secret_test',
     fetchImpl: reply(200, [{ license_key: 'TEST-1234', status: 'active' }])
   })
-  assert.deepEqual(result, { ok: true, count: 1, hasTest: true })
+  assert.deepEqual(result, { ok: true, count: 1, activeCount: 1, hasTest: true })
 })
 
 test('checkMasterProject flags a readable table without the test licence', async () => {
@@ -105,6 +105,7 @@ test('checkMasterProject flags a readable table without the test licence', async
   })
   assert.equal(result.ok, true)
   assert.equal(result.hasTest, false)
+  assert.equal(result.activeCount, 1)
 })
 
 test('checkMasterProject recognises missing grants and a missing table', async () => {

@@ -82,7 +82,12 @@ export async function checkMasterProject({ url, key, licenseKey = 'TEST-1234', f
     try { body = await res.json() } catch { body = null }
     if (res.status === 200) {
       const rows = Array.isArray(body) ? body : []
-      return { ok: true, count: rows.length, hasTest: rows.some((row) => row && row.license_key === licenseKey) }
+      return {
+        ok: true,
+        count: rows.length,
+        activeCount: rows.filter((row) => row && row.status === 'active').length,
+        hasTest: rows.some((row) => row && row.license_key === licenseKey)
+      }
     }
     const code = body && body.code ? String(body.code) : ''
     return {
@@ -144,7 +149,9 @@ async function main() {
   if (master.ok) {
     masterLine = master.hasTest
       ? '✅ الجدول يُقرأ ورخصة TEST-1234 موجودة (' + master.count + ' صفوف)'
-      : '⚠️ الجدول يُقرأ لكن رخصة TEST-1234 غير موجودة — أضفها قبل التجربة'
+      : master.activeCount
+        ? '✅ الجدول يُقرأ (' + master.count + ' صفوف، ' + master.activeCount + ' نشطة) — استخدم مفتاحًا نشطًا للتجربة'
+        : '⚠️ الجدول يُقرأ لكن لا توجد رخصة نشطة — أضف واحدة قبل التجربة'
   } else if (master.reason === 'grants') {
     masterLine = '❌ 403 — صلاحيات service_role ناقصة: شغّل supabase/salon-licenses.sql على هذا المشروع'
   } else if (master.reason === 'table') {
@@ -159,8 +166,8 @@ async function main() {
   if (problems) {
     console.log('  النتيجة: ' + problems + ' عنصرًا ناقصًا قبل تشغيل التهيئة الحقيقي.')
     process.exitCode = 1
-  } else if (!master.hasTest) {
-    console.log('  النتيجة: القيم والاعتمادات جاهزة؛ أضف رخصة TEST-1234 ثم فعّل الورك فلو.')
+  } else if (!master.hasTest && !master.activeCount) {
+    console.log('  النتيجة: القيم والاعتمادات جاهزة؛ أضف رخصة نشطة ثم فعّل الورك فلو.')
   } else if (!info.active) {
     console.log('  النتيجة: كل القيم موجودة. فعّل الورك فلو من واجهة n8n ليعمل الـ webhook.')
   } else {
