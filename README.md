@@ -346,6 +346,19 @@ The licence table lives in the seller's master project, never in a client projec
    GitHub OAuth App and the Supabase OAuth App (`https://salon.awj-bh.com/install.html` for production).
 7. Open `install.html` yourself and run it once with `TEST-1234`.
 
+Uploading the workflow from this repository (instead of importing by hand):
+
+```bash
+npm run deploy:workflow
+```
+
+It reads `N8N_URL` + `N8N_API_KEY` from the environment, or from the local file
+`~/.config/salon/n8n.json` (`{ "n8n": { "baseUrl": "…", "apiKey": "…" } }`, never committed), updates
+the workflow with the same name after saving a rollback copy under `backups/`, and prints the verified
+node count and `google_client_id`. The workflow stays **inactive**; activate it in n8n only after the
+`Config Variables` placeholders are filled. `opencode.json`, `.n8n.local.json` and `backups/` are
+git-ignored so an API key or a workflow export never reaches GitHub.
+
 Nothing else is client-specific: the salon name, logo, contact details, social links, SEO text and the
 three legal pages all live in the `settings` table and are edited from the dashboard. Every installation
 has its own repository and its own Supabase project, so no data is ever shared.

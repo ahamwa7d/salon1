@@ -16,3 +16,11 @@ exports/
 salon-backup-*.json
 *.backup.json
 *.sql.gz
+
+# Local credentials and tool settings. The n8n API key and any editor config
+# with secrets stay on this machine; ~/.config/salon/n8n.json is the default
+# location used by `npm run deploy:workflow`.
+opencode.json
+.n8n.local.json
+.credentials/
+*.credentials.json
