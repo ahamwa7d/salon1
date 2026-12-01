@@ -144,6 +144,25 @@
     .preview b { color: var(--brand-dark); }
     .preview .user { color: #9ca3af; }
 
+    /* ---------- Custom domain / DNS ---------- */
+    .dns-box {
+      margin-top: 9px; border: 1px solid #bfdbfe; background: #eff6ff;
+      border-radius: 14px; padding: 11px 12px;
+    }
+    .dns-box h4 { margin: 0 0 4px; font-size: 11.5px; font-weight: 900; color: #1e40af; }
+    .dns-box p { margin: 0 0 8px; font-size: 10.5px; font-weight: 600; line-height: 1.7; color: #1e40af; }
+    .dns-table { width: 100%; border-collapse: collapse; direction: ltr; font-size: 10.5px; }
+    .dns-table th, .dns-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #dbeafe; }
+    .dns-table th { font-size: 9.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #60a5fa; }
+    .dns-table tr:last-child td { border-bottom: 0; }
+    .dns-table td:first-child { width: 52px; font-weight: 900; color: #1d4ed8; }
+    .dns-table code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px; font-weight: 700; color: #111827; background: #fff;
+      border: 1px solid #dbeafe; border-radius: 5px; padding: 1px 4px; word-break: break-all;
+    }
+    .dns-note { margin: 8px 0 0; font-size: 10px; font-weight: 700; line-height: 1.7; color: #1e40af; }
+
     .progress-line { height: 5px; border-radius: 99px; background: #f3e3eb; overflow: hidden; margin-top: 16px; }
     .progress-line > span { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #f472b6, #db2777); transition: width .35s ease; }
 
@@ -337,6 +356,56 @@
           <span class="hint">حروف إنجليزية صغيرة وأرقام وشرطات فقط — بدون مسافات.</span>
         </div>
 
+        <div class="field">
+          <label for="custom_domain">الدومين المخصص (اختياري)</label>
+          <input id="custom_domain" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+                 placeholder="salon.yourdomain.com" maxlength="120" inputmode="url" />
+          <span class="hint">اتركيه فارغًا للبدء على رابط GitHub المجاني. أدخلي الدومين بدون https:// وبدون www.</span>
+
+          <div class="dns-box" id="dns-box" hidden>
+            <h4>إعدادات ربط الدومين (DNS)</h4>
+            <p>
+              أضيفي السجل التالي في لوحة مزوّد الدومين. استخدمي <b>CNAME</b> إذا كان الدومين فرعيًا
+              (مثل <code>salon.example.com</code>)، أو سجلات <b>A</b> إذا كان دومينًا رئيسيًا
+              (مثل <code>example.com</code>).
+            </p>
+            <table class="dns-table">
+              <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>CNAME</td>
+                  <td><code id="dns-cname-name">salon</code></td>
+                  <td><code id="dns-cname-target">&lt;github-username&gt;.github.io</code></td>
+                </tr>
+                <tr>
+                  <td>A</td>
+                  <td><code>@</code></td>
+                  <td><code>185.199.108.153</code></td>
+                </tr>
+                <tr>
+                  <td>A</td>
+                  <td><code>@</code></td>
+                  <td><code>185.199.109.153</code></td>
+                </tr>
+                <tr>
+                  <td>A</td>
+                  <td><code>@</code></td>
+                  <td><code>185.199.110.153</code></td>
+                </tr>
+                <tr>
+                  <td>A</td>
+                  <td><code>@</code></td>
+                  <td><code>185.199.111.153</code></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="dns-note">
+              سيظهر اسم مستخدم GitHub الفعلي في الوجهة بعد ربط الحساب. بعد إضافة السجلات، انتظري من دقائق
+              إلى 24 ساعة، ثم فعّلي <b>HTTPS</b> من إعدادات GitHub Pages. يتم ربط الدومين تلقائيًا أثناء التثبيت.
+            </p>
+          </div>
+        </div>
+
         <div class="grid two">
           <div class="field">
             <label for="admin_email">البريد الإلكتروني للمديرة</label>
@@ -444,6 +513,7 @@
       <div class="summary">
         <div class="summary-row"><span>كود التفعيل</span><span class="pill" id="sum-license">—</span></div>
         <div class="summary-row"><span>رابط الصالون</span><b id="sum-slug">—</b></div>
+        <div class="summary-row"><span>الدومين المخصص</span><b id="sum-domain">—</b></div>
         <div class="summary-row"><span>البريد الإلكتروني</span><b id="sum-email">—</b></div>
         <div class="summary-row"><span>GitHub / Supabase</span><span class="pill" id="sum-oauth">غير مرتبط</span></div>
       </div>
@@ -513,6 +583,25 @@
         </div>
       </div>
 
+      <div class="link-box" id="res-domain-box" hidden>
+        <div class="label">الدومين المخصص — إعدادات DNS</div>
+        <div class="value" id="res-domain">—</div>
+        <div class="dns-box" style="margin-top:10px">
+          <h4>أضيفي هذا السجل عند مزوّد الدومين</h4>
+          <table class="dns-table">
+            <thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>CNAME</td><td><code id="res-cname-name">www</code></td><td><code id="res-cname-target">—</code></td></tr>
+              <tr><td>A</td><td><code>@</code></td><td><code>185.199.108.153</code></td></tr>
+              <tr><td>A</td><td><code>@</code></td><td><code>185.199.109.153</code></td></tr>
+              <tr><td>A</td><td><code>@</code></td><td><code>185.199.110.153</code></td></tr>
+              <tr><td>A</td><td><code>@</code></td><td><code>185.199.111.153</code></td></tr>
+            </tbody>
+          </table>
+          <p class="dns-note">بعد انتشار DNS (من دقائق إلى 24 ساعة) فعّلي HTTPS من GitHub Pages. الدومين مربوط تلقائيًا بالمستودع.</p>
+        </div>
+      </div>
+
       <div class="cred">
         <div class="cred-row"><span>البريد الإلكتروني</span><b id="res-email">—</b></div>
         <div class="cred-row"><span>كلمة المرور</span><b id="res-password">—</b></div>
@@ -534,13 +623,13 @@
 
       <p class="launch-hint" style="margin-top:14px">
         تريدين رابطًا خاصًا مثل <b dir="ltr">salon.yourdomain.com</b>؟
-        <a href="https://wa.me/97300000000" target="_blank" rel="noopener noreferrer">تواصلي معنا لربط الدومين</a>
+        <a href="https://wa.me/97333999819" target="_blank" rel="noopener noreferrer">تواصلي معنا لربط الدومين</a>
       </p>
     </section>
   </div>
 
   <footer id="bottom-note">
-    <div>هل تحتاجين مساعدة؟ راسلينا على واتساب وسنكمل التثبيت معكِ خطوة بخطوة.</div>
+    <div>هل تحتاجين مساعدة؟ <a href="https://wa.me/97333999819" target="_blank" rel="noopener noreferrer">راسلينا على واتساب</a> وسنكمل التثبيت معكِ خطوة بخطوة.</div>
   </footer>
 </div>
 
@@ -567,7 +656,7 @@
   var $ = function (id) { return document.getElementById(id) }
 
   var state = {
-    license_key: '', salon_slug: '', admin_email: '', admin_password: '',
+    license_key: '', salon_slug: '', custom_domain: '', admin_email: '', admin_password: '',
     whatsapp_cc: '+973', whatsapp: '',
     github_code: '', supabase_code: ''
   }
@@ -611,7 +700,31 @@
   function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(value || '').trim()) }
   function validSlug(value) { return /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/.test(String(value || '')) }
   function validLicense(value) { return /^[A-Za-z0-9][A-Za-z0-9-]{3,63}$/.test(String(value || '').trim()) }
+  function validDomain(value) {
+    var domain = String(value || '').trim()
+    return domain.length <= 120 && /^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}$/i.test(domain)
+  }
   function digits(value) { return String(value || '').replace(/\D/g, '') }
+
+  function cleanDomain(value) {
+    return String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .replace(/\/.*$/, '')
+      .replace(/[^a-z0-9.-]/g, '')
+      .replace(/\.{2,}/g, '.')
+      .replace(/^\.+/, '')
+      .slice(0, 120)
+  }
+
+  // Best-effort DNS guidance. Apex domains need A records; subdomains a CNAME.
+  function cnameName(domain) {
+    var parts = String(domain || '').split('.').filter(Boolean)
+    if (parts.length <= 2) return 'www'
+    return parts.slice(0, -2).join('.')
+  }
 
   function cleanSlug(value) {
     return String(value || '')
@@ -638,6 +751,7 @@
   function formComplete() {
     return validLicense(state.license_key) &&
       validSlug(state.salon_slug) &&
+      (state.custom_domain === '' || validDomain(state.custom_domain)) &&
       validEmail(state.admin_email) &&
       String(state.admin_password).length >= 8 &&
       digits(state.whatsapp).length >= 7
@@ -651,6 +765,7 @@
     // fields
     if ($('license_key').value !== state.license_key) $('license_key').value = state.license_key
     if ($('salon_slug').value !== state.salon_slug) $('salon_slug').value = state.salon_slug
+    if ($('custom_domain').value !== state.custom_domain) $('custom_domain').value = state.custom_domain
     if ($('admin_email').value !== state.admin_email) $('admin_email').value = state.admin_email
     if ($('admin_password').value !== state.admin_password) $('admin_password').value = state.admin_password
     if ($('whatsapp').value !== state.whatsapp) $('whatsapp').value = state.whatsapp
@@ -658,6 +773,11 @@
 
     // slug preview
     $('slug-preview').textContent = state.salon_slug || 'salon-name'
+
+    // custom-domain DNS helper
+    var domainOk = validDomain(state.custom_domain)
+    $('dns-box').hidden = !domainOk
+    if (domainOk) $('dns-cname-name').textContent = cnameName(state.custom_domain)
 
     // step 1 progress
     var checks = [
@@ -672,10 +792,13 @@
     var s1 = $('step1-state')
     s1.textContent = done === checks.length ? 'مكتملة ✓' : done + ' / ' + checks.length
     s1.className = 'step-state' + (done === checks.length ? ' done' : '')
-    $('step1-hint').textContent = done === checks.length
-      ? 'البيانات مكتملة — انتقلي إلى ربط الحسابات.'
-      : 'أكملي الحقول الخمسة للمتابعة — يتم حفظها تلقائيًا في هذا المتصفح.'
-    $('step1-hint').className = 'launch-hint' + (done === checks.length ? ' ready' : '')
+    var domainProblem = state.custom_domain !== '' && !validDomain(state.custom_domain)
+    $('step1-hint').textContent = domainProblem
+      ? 'الدومين المخصص غير صالح — مثال صحيح: salon.yourdomain.com'
+      : (done === checks.length
+        ? 'البيانات مكتملة — انتقلي إلى ربط الحسابات.'
+        : 'أكملي الحقول الخمسة للمتابعة — يتم حفظها تلقائيًا في هذا المتصفح.')
+    $('step1-hint').className = 'launch-hint' + (done === checks.length && !domainProblem ? ' ready' : '')
 
     // oauth status
     var gh = $('github-status')
@@ -693,6 +816,7 @@
     $('sum-license').textContent = state.license_key || '—'
     $('sum-license').className = 'pill' + (validLicense(state.license_key) ? ' ok' : '')
     $('sum-slug').textContent = state.salon_slug ? ('/' + state.salon_slug) : '—'
+    $('sum-domain').textContent = state.custom_domain || '—'
     $('sum-email').textContent = state.admin_email || '—'
     var so = $('sum-oauth')
     so.textContent = linked === 2 ? 'مرتبط بالكامل ✓' : linked + ' / 2'
@@ -809,6 +933,7 @@
     var payload = {
       license_key: state.license_key.trim(),
       salon_slug: state.salon_slug,
+      custom_domain: state.custom_domain.trim(),
       admin_email: state.admin_email.trim(),
       admin_password: state.admin_password,
       whatsapp: whatsappFull(),
@@ -876,6 +1001,17 @@
     $('res-email').textContent = state.admin_email
     $('res-password').textContent = state.admin_password
 
+    // Custom domain: show the exact DNS target returned by the installer.
+    var domain = data.custom_domain || state.custom_domain || ''
+    if (domain && validDomain(domain)) {
+      $('res-domain-box').hidden = false
+      $('res-domain').textContent = 'https://' + domain + '/'
+      $('res-cname-name').textContent = cnameName(domain)
+      $('res-cname-target').textContent = data.cname_target || ((data.github_username || '<github-username>') + '.github.io')
+    } else {
+      $('res-domain-box').hidden = true
+    }
+
     clearState()
     $('installer').hidden = true
     $('bottom-note').hidden = true
@@ -933,6 +1069,10 @@
         state.salon_slug = cleanSlug(state.salon_slug).replace(/-+$/, '')
         saveState()
         render()
+      } else if (key === 'custom_domain') {
+        state.custom_domain = cleanDomain(state.custom_domain)
+        saveState()
+        render()
       }
     })
   }
@@ -943,6 +1083,7 @@
 
   bindField('license_key', 'license_key', function (v) { return String(v).toUpperCase().replace(/\s+/g, '') })
   bindField('salon_slug', 'salon_slug', cleanSlug)
+  bindField('custom_domain', 'custom_domain', cleanDomain)
   bindField('admin_email', 'admin_email', function (v) { return String(v).replace(/\s+/g, '') })
   bindField('admin_password', 'admin_password')
   bindField('whatsapp', 'whatsapp', digits)

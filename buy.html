@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#db2777" />
+  <title>نظام إدارة الصالونات — AWJ Salon Cloud</title>
+  <meta name="description" content="نظام إدارة وحجز صالونات متكامل: موقع بدومين خاص، قاعدة بيانات، لوحة إدارة، تقارير ضريبية وربط واتساب. 150 د.ب شامل الضريبة للسنة الأولى." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tailwind.css?v=20261130a" />
+
+  <style>
+    :root {
+      --brand: #db2777;
+      --brand-dark: #be185d;
+      --brand-soft: #fce7f3;
+      --line: #f3e3eb;
+      --ok: #047857;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Cairo", ui-sans-serif, system-ui, sans-serif;
+      color: #111827;
+      background:
+        radial-gradient(1100px 520px at 100% -10%, rgba(252, 231, 243, .85) 0%, rgba(252, 231, 243, 0) 60%),
+        radial-gradient(900px 480px at -10% 0%, rgba(253, 242, 248, .95) 0%, rgba(253, 242, 248, 0) 55%),
+        #fafafa;
+      background-attachment: fixed;
+    }
+    [x-cloak] { display: none !important; }
+    .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+    .card {
+      background: #fff;
+      border: 1px solid rgba(244, 114, 182, .18);
+      border-radius: 1.25rem;
+      box-shadow: 0 1px 2px rgba(17, 24, 39, .04), 0 18px 45px -38px rgba(190, 24, 93, .55);
+    }
+    .label { display: block; font-size: .78rem; font-weight: 800; color: #374151; margin-bottom: .4rem; }
+    .input {
+      width: 100%; border-radius: .85rem; border: 1px solid #e5e7eb; background: #fff;
+      padding: .68rem .85rem; font-size: .92rem; color: #111827; line-height: 1.5;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .input::placeholder { color: #b3b8c2; }
+    .input:focus { outline: none; border-color: #f472b6; box-shadow: 0 0 0 4px rgba(244, 114, 182, .16); }
+    .input.invalid { border-color: #fb7185; background: #fff1f2; }
+    .input.invalid:focus { box-shadow: 0 0 0 4px rgba(251, 113, 133, .18); }
+    textarea.input { min-height: 4.5rem; resize: vertical; }
+    [dir="rtl"] .input:not([dir="ltr"]) { text-align: right; }
+    .field-error { display: none; margin-top: .3rem; font-size: .72rem; font-weight: 700; color: #be123c; }
+    .field-error.show { display: block; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+      border-radius: .85rem; border: 1px solid transparent; padding: .7rem 1.1rem;
+      font-size: .9rem; font-weight: 800; line-height: 1.3; white-space: nowrap;
+      cursor: pointer; transition: transform .15s ease, background .15s ease, box-shadow .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary {
+      color: #fff; background: linear-gradient(135deg, #ec4899, #db2777);
+      box-shadow: 0 12px 24px -16px rgba(219, 39, 119, .85);
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 16px 28px -16px rgba(219, 39, 119, .9); }
+    .btn-soft { background: #fce7f3; color: #be185d; }
+    .btn-soft:hover:not(:disabled) { background: #fbcfe8; }
+    .btn-ghost { background: #fff; color: #374151; border-color: #e5e7eb; }
+    .btn-ghost:hover:not(:disabled) { background: #fdf2f8; border-color: #fbcfe8; color: #be185d; }
+    .btn-wa { background: #16a34a; color: #fff; box-shadow: 0 12px 24px -16px rgba(22, 163, 74, .9); }
+    .btn-wa:hover:not(:disabled) { background: #15803d; }
+    .btn-sm { padding: .42rem .7rem; font-size: .78rem; border-radius: .7rem; }
+
+    .pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
+      padding: .2rem .6rem; border-radius: 999px; font-size: .7rem; font-weight: 800;
+      line-height: 1.5; white-space: nowrap;
+    }
+    .notice { display: flex; align-items: flex-start; gap: .6rem; border-radius: 1rem; padding: .85rem 1rem; font-size: .8rem; font-weight: 700; line-height: 1.75; }
+    .notice svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-top: .15rem; }
+    .notice-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .notice-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .notice-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .notice-soft { background: #fdf2f8; color: #9d174d; border: 1px solid #fbcfe8; }
+
+    .feature-icon {
+      display: grid; place-items: center; height: 2.6rem; width: 2.6rem; flex: 0 0 auto;
+      border-radius: .9rem; background: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8;
+    }
+    .check-list li { display: flex; align-items: flex-start; gap: .55rem; font-size: .84rem; font-weight: 700; color: #374151; line-height: 1.7; }
+    .check-list svg { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; margin-top: .18rem; color: #16a34a; }
+
+    .qty { display: inline-flex; align-items: center; border: 1px solid #e5e7eb; border-radius: .75rem; background: #fff; overflow: hidden; }
+    .qty button { width: 2.1rem; height: 2.2rem; font-size: 1.1rem; font-weight: 800; color: #be185d; background: #fff; border: 0; cursor: pointer; }
+    .qty button:hover:not(:disabled) { background: #fdf2f8; }
+    .qty button:disabled { color: #d1d5db; cursor: not-allowed; }
+    .qty span { min-width: 2.2rem; text-align: center; font-size: .9rem; font-weight: 800; }
+
+    .invoice { background: #fff; border: 1px solid #f3e3eb; border-radius: 1.25rem; overflow: hidden; }
+    .invoice-head { background: linear-gradient(135deg, #fdf2f8, #fff); border-bottom: 1px dashed #f5b8d4; }
+    .invoice-row { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px dashed #f3e3eb; font-size: .82rem; }
+    .invoice-row:last-child { border-bottom: 0; }
+    .invoice-row span:first-child { color: #6b7280; font-weight: 700; }
+    .invoice-row span:last-child, .invoice-row b { color: #111827; font-weight: 800; }
+
+    .wa-float {
+      position: fixed; inset-inline-end: 1rem; bottom: 1rem; z-index: 50;
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: #16a34a; color: #fff; font-size: .8rem; font-weight: 800;
+      padding: .7rem 1rem; border-radius: 999px;
+      box-shadow: 0 18px 35px -18px rgba(22, 163, 74, .95);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .wa-float:hover { background: #15803d; transform: translateY(-2px); }
+    .wa-float svg { width: 1.15rem; height: 1.15rem; }
+    @media (max-width: 420px) { .wa-float span { display: none; } .wa-float { padding: .8rem; } }
+
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #fff !important; }
+      body > *:not(#print-area) { display: none !important; }
+      #print-area { display: block !important; }
+      .no-print { display: none !important; }
+    }
+    #print-area { display: none; }
+  </style>
+</head>
+
+<body class="min-h-full antialiased">
+  <!-- ============ ICON SPRITE ============ -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <symbol id="i-sparkles" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9.8 3.6 11 7.2l3.6 1.2L11 9.6 9.8 13.2 8.6 9.6 5 8.4l3.6-1.2 1.2-3.6ZM18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2ZM17.5 3.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6.6-1.9Z" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.5l1.5 12h12l1.5-8.25H6M9 19.5a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18 19.5a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" /></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.52 0-3.01-.41-4.3-1.18l-.31-.18-3.12.82.83-3.04-.2-.32a8.19 8.19 0 0 1-1.26-4.36c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24h.12Zm4.52-6.17c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.08.14-1.18-.06-.11-.23-.17-.48-.29Z" /></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0 0a8.95 8.95 0 0 0 4.5-1.2M12 21a9 9 0 0 1-4.5-1.2M3.6 9h16.8M3.6 15h16.8M12 3c-2.2 2.4-3.3 5.4-3.3 9s1.1 6.6 3.3 9c2.2-2.4 3.3-5.4 3.3-9S14.2 5.4 12 3Z" /></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3C7.03 3 3 4.57 3 6.5S7.03 10 12 10s9-1.57 9-3.5S16.97 3 12 3ZM3 6.5v5C3 13.43 7.03 15 12 15s9-1.57 9-3.5v-5M3 11.5v5C3 18.43 7.03 20 12 20s9-1.57 9-3.5v-5" /></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3 4.5 6v5.25c0 4.7 3.2 9.08 7.5 10.13 4.3-1.05 7.5-5.43 7.5-10.13V6L12 3Zm-3 8.7 2.1 2.1 4.4-4.4" /></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 20.25h18M5.25 20.25V12m4.5 8.25V6.75m4.5 13.5v-5.25m4.5 5.25V9.75" /></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5A2.25 2.25 0 0 1 5.25 5.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9v8.25A2.25 2.25 0 0 0 4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v2.25Zm4.5 6h3" /></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.83 7.5 21h9l.78-7.17M6.72 13.83A2.25 2.25 0 0 1 6.75 9h10.5a2.25 2.25 0 0 1 .03 4.83M6.75 9V3h10.5v6M6 9h.01v.01H6V9Z" /></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8.25 7.5V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 20.25 6v7.5a2.25 2.25 0 0 1-2.25 2.25h-1.5M6 8.25h7.5A2.25 2.25 0 0 1 15.75 10.5V18A2.25 2.25 0 0 1 13.5 20.25H6A2.25 2.25 0 0 1 3.75 18v-7.5A2.25 2.25 0 0 1 6 8.25Z" /></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9.3 3.38-8.06-14.1a1.5 1.5 0 0 0-2.6 0l-8.06 14.1A1.5 1.5 0 0 0 4.15 18h15.7a1.5 1.5 0 0 0 1.3-2.25ZM12 15.75h.01v.01H12v-.01Z" /></symbol>
+  </svg>
+
+  <!-- ============ HEADER ============ -->
+  <header class="sticky top-0 z-40 border-b border-pink-100/70 bg-white/90 backdrop-blur-xl">
+    <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
+      <a href="index.html" class="flex min-w-0 flex-1 items-center gap-2.5 lg:flex-initial">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 text-white shadow-lg shadow-pink-500/25">
+          <svg class="h-5 w-5"><use href="#i-sparkles" /></svg>
+        </span>
+        <span class="min-w-0">
+          <span class="block text-[14px] font-extrabold tracking-tight text-gray-900 sm:text-base">AWJ Salon Cloud</span>
+          <span class="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-pink-500 sm:block">نظام إدارة الصالونات</span>
+        </span>
+      </a>
+
+      <nav class="mx-auto hidden items-center gap-6 text-sm font-bold text-gray-600 lg:flex" aria-label="روابط الصفحة">
+        <a href="#features" class="transition hover:text-pink-700">المميزات</a>
+        <a href="#product" class="transition hover:text-pink-700">معلومات المنتج</a>
+        <a href="#cart" class="transition hover:text-pink-700">السلة</a>
+        <a href="index.html" class="transition hover:text-pink-700">الموقع الرئيسي</a>
+      </nav>
+
+      <div class="ms-auto flex items-center gap-2">
+        <a href="#cart" class="relative grid h-10 w-10 place-items-center rounded-xl bg-pink-50 text-pink-700 ring-1 ring-pink-100 transition hover:bg-pink-100" aria-label="سلة المشتريات">
+          <svg class="h-5 w-5"><use href="#i-cart" /></svg>
+          <span class="absolute -top-1 -start-1 grid h-5 min-w-5 place-items-center rounded-full bg-pink-600 px-1 text-[10px] font-black text-white" id="cart-badge">1</span>
+        </a>
+        <a href="#checkout" class="btn btn-primary btn-sm">
+          <span>اشترِ الآن</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ AD BANNER / HERO ============ -->
+    <section class="relative isolate overflow-hidden bg-gray-950">
+      <div class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_15%_20%,rgba(236,72,153,.42),transparent_45%),radial-gradient(circle_at_85%_10%,rgba(190,24,93,.35),transparent_40%),linear-gradient(180deg,#111827,#1f2937)]"></div>
+      <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-24">
+        <div>
+          <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-pink-100 ring-1 ring-white/20 backdrop-blur">
+            <span class="h-1.5 w-1.5 rounded-full bg-pink-300"></span>
+            عرض إطلاق 2026 · السنة الأولى
+          </span>
+          <h1 class="mt-6 max-w-3xl text-4xl font-black leading-[1.15] tracking-tight text-white sm:text-5xl">
+            نظام إدارة صالونات متكامل
+            <span class="block text-pink-300">موقعك، حجوزاتك، وفواتيرك في مكان واحد</span>
+          </h1>
+          <p class="mt-5 max-w-xl text-base font-medium leading-relaxed text-pink-50/90 sm:text-lg">
+            دومين خاص باسم صالونك + استضافة مجانية + قاعدة بيانات مستقلة + ربط واتساب لإشعارات الحجز.
+            كل ما تحتاجينه لإدارة الصالون من أول موعد حتى التقرير الضريبي.
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#cart" class="btn btn-primary px-6 py-3 text-base">
+              <svg class="h-5 w-5"><use href="#i-cart" /></svg>
+              <span>اشترِ الآن — 150 د.ب</span>
+            </a>
+            <a href="#product" class="btn border border-white/25 bg-white/10 px-6 py-3 text-base text-white backdrop-blur transition hover:bg-white/20">
+              تفاصيل المنتج
+            </a>
+          </div>
+          <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-bold text-white/80">
+            <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-globe" /></svg> دومين من اختيارك</span>
+            <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-database" /></svg> قاعدة بيانات مستقلة</span>
+            <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-whatsapp" /></svg> إشعارات حجز واتساب</span>
+          </div>
+        </div>
+
+        <div class="relative">
+          <div class="absolute -inset-4 -z-10 rounded-[2rem] bg-pink-500/20 blur-2xl"></div>
+          <div class="rounded-[1.75rem] border border-white/15 bg-white/95 p-6 shadow-2xl shadow-black/40 sm:p-7">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-black uppercase tracking-[0.22em] text-pink-600">باقة السنة الأولى</p>
+                <p class="mt-1 text-lg font-black text-gray-900">نظام صالونكِ كامل</p>
+              </div>
+              <span class="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">شامل الضريبة</span>
+            </div>
+            <div class="mt-5 flex items-end gap-2">
+              <span class="num text-5xl font-black tracking-tight text-gray-900">150</span>
+              <span class="pb-1.5 text-sm font-extrabold text-gray-500">د.ب / السنة الأولى</span>
+            </div>
+            <p class="mt-1 text-[11px] font-bold text-gray-400">صافي 136.364 د.ب + ضريبة 10% = 13.636 د.ب</p>
+            <ul class="check-list mt-5 space-y-2.5">
+              <li><svg><use href="#i-check" /></svg><span>دومين مخصص باسم صالونكِ</span></li>
+              <li><svg><use href="#i-check" /></svg><span>مستودع GitHub مجاني + استضافة Pages</span></li>
+              <li><svg><use href="#i-check" /></svg><span>قاعدة بيانات Supabase مستقلة</span></li>
+              <li><svg><use href="#i-check" /></svg><span>ربط واتساب لإشعارات الحجز فقط</span></li>
+              <li><svg><use href="#i-check" /></svg><span>تركيب وتفعيل كامل خلال دقائق</span></li>
+            </ul>
+            <a href="#cart" class="btn btn-primary mt-6 w-full">أضف إلى السلة وابدأ الطلب</a>
+            <p class="mt-3 text-center text-[10px] font-bold text-gray-400">الدفع عبر Benefit Pay · تفعيل يدوي بعد تأكيد الدفع</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FEATURES ============ -->
+    <section id="features" class="bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="mx-auto max-w-2xl text-center">
+          <p class="text-[11px] font-black uppercase tracking-[0.28em] text-pink-600">كل ما تحتاجه إدارة الصالون</p>
+          <h2 class="mt-3 text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">نظام واحد بدل خمسة تطبيقات</h2>
+          <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500 sm:text-base">
+            حجوزات، موظفون، خدمات، مصروفات، تقارير ضريبية ونسخ احتياطي — بواجهة عربية واضحة تعمل على الجوال والكمبيوتر.
+          </p>
+        </div>
+
+        <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-globe" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">موقع حجز بدومينك الخاص</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">صفحة حجز أنيقة باسم صالونكِ ودومينكِ، مع خدمات وأسعار وأوقات عمل قابلة للتعديل.</p>
+          </article>
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-calendar" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">حجوزات ومواعيد بلا تعارض</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">تقويم يومي وأسبوعي، تنبيهات، ومنع تعارض المواعيد تلقائيًا لكل موظفة.</p>
+          </article>
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-whatsapp" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">إشعارات واتساب للحجز</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">يصل إشعار الحجز الجديد إلى واتساب الصالون فورًا، دون أي إعدادات معقدة.</p>
+          </article>
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-chart" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">تقارير وضريبة القيمة المضافة</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">تقارير مبيعات وعمولات موظفين جاهزة، مع احتساب ضريبة 10% وإجماليات واضحة.</p>
+          </article>
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-database" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">قاعدة بيانات مستقلة وآمنة</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">كل صالون له مشروعه الخاص على Supabase — بياناتكِ ملككِ وحدك.</p>
+          </article>
+          <article class="card p-5">
+            <span class="feature-icon"><svg class="h-5 w-5"><use href="#i-shield" /></svg></span>
+            <h3 class="mt-4 text-base font-black text-gray-900">نسخ احتياطي واستعادة</h3>
+            <p class="mt-1.5 text-sm font-medium leading-relaxed text-gray-500">نسخة احتياطية من بيانات الصالون بضغطة زر، مع إمكانية الاستعادة عند الحاجة.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PRODUCT INFO ============ -->
+    <section id="product" class="bg-gradient-to-b from-pink-50/70 to-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="grid gap-10 lg:grid-cols-[1fr_.9fr] lg:items-start">
+          <div>
+            <p class="text-[11px] font-black uppercase tracking-[0.28em] text-pink-600">معلومات المنتج</p>
+            <h2 class="mt-3 text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">نظام إدارة صالونات — السنة الأولى</h2>
+            <p class="mt-4 text-sm font-medium leading-relaxed text-gray-600 sm:text-base">
+              نسخة كاملة ومستقلة من نظام إدارة الصالونات، تُثبَّت على حساباتكِ الخاصة (GitHub و Supabase)
+              ولا نتحكم بها بعد التسليم. تشمل السنة الأولى الدومين والمستودع وقاعدة البيانات وربط واتساب.
+            </p>
+
+            <div class="mt-6 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-2xl border border-pink-100 bg-white p-4">
+                <p class="text-xs font-black text-pink-700">ما يشمله السعر</p>
+                <ul class="check-list mt-3 space-y-2">
+                  <li><svg><use href="#i-check" /></svg><span>دومين من اختيار العميل</span></li>
+                  <li><svg><use href="#i-check" /></svg><span>مستودع GitHub مجاني</span></li>
+                  <li><svg><use href="#i-check" /></svg><span>قاعدة بيانات Supabase</span></li>
+                  <li><svg><use href="#i-check" /></svg><span>ربط واتساب لإشعارات الحجز فقط</span></li>
+                  <li><svg><use href="#i-check" /></svg><span>تركيب وتفعيل كامل</span></li>
+                </ul>
+              </div>
+              <div class="rounded-2xl border border-pink-100 bg-white p-4">
+                <p class="text-xs font-black text-pink-700">ملاحظات مهمة</p>
+                <ul class="mt-3 space-y-2 text-xs font-semibold leading-relaxed text-gray-500">
+                  <li class="flex gap-2"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pink-400"></span><span>السعر للسنة الأولى فقط، ويُجدَّد سنويًا بالاتفاق.</span></li>
+                  <li class="flex gap-2"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pink-400"></span><span>كود التفعيل يُسلَّم يدويًا على واتساب بعد تأكيد الدفع.</span></li>
+                  <li class="flex gap-2"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pink-400"></span><span>ربط واتساب مخصص لإشعارات الحجز، وليس حملات تسويقية.</span></li>
+                  <li class="flex gap-2"><span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pink-400"></span><span>لا يتم اعتماد الشراء إلا بعد التأكد من الدفع.</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="mt-6 card p-5">
+              <h3 class="text-base font-black text-gray-900">كيف يصلك نظامك؟</h3>
+              <ol class="mt-4 space-y-4">
+                <li class="flex gap-3"><span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-black text-white">1</span><div><p class="text-sm font-extrabold text-gray-800">املأ بياناتك وأضف المنتج للسلة</p><p class="mt-0.5 text-xs font-medium text-gray-500">الاسم، البريد، الهاتف، والمنطقة.</p></div></li>
+                <li class="flex gap-3"><span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-black text-white">2</span><div><p class="text-sm font-extrabold text-gray-800">حوّل 150 د.ب عبر Benefit Pay</p><p class="mt-0.5 text-xs font-medium text-gray-500">إلى الرقم 33999819 — متجر اوج.</p></div></li>
+                <li class="flex gap-3"><span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-black text-white">3</span><div><p class="text-sm font-extrabold text-gray-800">أرسل الفاتورة على واتساب</p><p class="mt-0.5 text-xs font-medium text-gray-500">زر إتمام الدفع يجهّز الفاتورة ويرسلها مباشرة.</p></div></li>
+                <li class="flex gap-3"><span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-black text-white">4</span><div><p class="text-sm font-extrabold text-gray-800">استلم كود التفعيل وابدأ</p><p class="mt-0.5 text-xs font-medium text-gray-500">يصلك كود التفعيل مباشرة بعد تأكيد الدفع، ثم تبدأ التهيئة بضغطة زر.</p></div></li>
+              </ol>
+            </div>
+          </div>
+
+          <aside class="card overflow-hidden lg:sticky lg:top-24">
+            <div class="border-b border-pink-100 bg-gradient-to-br from-pink-50 to-white p-6">
+              <span class="pill bg-white text-pink-700 ring-1 ring-pink-200">باقة السنة الأولى</span>
+              <div class="mt-4 flex items-end gap-2">
+                <span class="num text-5xl font-black tracking-tight text-gray-900">150</span>
+                <span class="pb-1.5 text-sm font-extrabold text-gray-500">د.ب</span>
+              </div>
+              <p class="mt-1 text-[11px] font-bold text-gray-400">شامل ضريبة القيمة المضافة 10%</p>
+            </div>
+            <div class="p-6">
+              <div class="invoice-row"><span>قيمة المنتج (صافي)</span><span class="num">136.364 د.ب</span></div>
+              <div class="invoice-row"><span>ضريبة القيمة المضافة 10%</span><span class="num">13.636 د.ب</span></div>
+              <div class="invoice-row"><span class="!text-gray-900">الإجمالي</span><b class="num !text-pink-700">150.000 د.ب</b></div>
+              <a href="#cart" class="btn btn-primary mt-5 w-full">اطلب الآن</a>
+              <a href="https://wa.me/97333999819?text=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D9%86%D8%B8%D8%A7%D9%85%20%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%B5%D8%A7%D9%84%D9%88%D9%86%D8%A7%D8%AA" target="_blank" rel="noopener" class="btn btn-ghost mt-2 w-full">
+                <svg class="h-4 w-4 text-emerald-600"><use href="#i-whatsapp" /></svg>
+                استفسار على واتساب
+              </a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CART + CHECKOUT ============ -->
+    <section id="cart" class="bg-white py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6">
+        <div class="mx-auto max-w-2xl text-center">
+          <p class="text-[11px] font-black uppercase tracking-[0.28em] text-pink-600">سلة المشتريات</p>
+          <h2 class="mt-3 text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">أكمل طلبك في خطوة واحدة</h2>
+          <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500">راجع المنتج، أدخل بياناتك، ثم حوّل المبلغ وأرسل الفاتورة.</p>
+        </div>
+
+        <div class="mt-10 grid gap-6 lg:grid-cols-[1.15fr_.85fr] lg:items-start">
+          <!-- Cart items + customer form -->
+          <div class="space-y-6">
+            <div class="card overflow-hidden">
+              <div class="flex items-center justify-between gap-3 border-b border-pink-100 px-5 py-4">
+                <h3 class="text-sm font-black text-gray-900">المنتجات</h3>
+                <span class="pill bg-pink-50 text-pink-700" id="cart-count-label">1 منتج</span>
+              </div>
+              <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
+                <span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 text-white">
+                  <svg class="h-7 w-7"><use href="#i-sparkles" /></svg>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-black text-gray-900">نظام إدارة الصالونات — السنة الأولى</p>
+                      <p class="mt-1 text-xs font-medium leading-relaxed text-gray-500">دومين + مستودع GitHub + قاعدة بيانات + ربط واتساب لإشعارات الحجز.</p>
+                    </div>
+                    <p class="num text-sm font-black text-pink-700">150.000 د.ب</p>
+                  </div>
+                  <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                      <span class="text-[11px] font-bold text-gray-500">الكمية</span>
+                      <div class="qty">
+                        <button type="button" id="qty-minus" aria-label="تقليل الكمية">−</button>
+                        <span id="qty-value" class="num">1</span>
+                        <button type="button" id="qty-plus" aria-label="زيادة الكمية">+</button>
+                      </div>
+                    </div>
+                    <p class="text-[11px] font-bold text-gray-400">سعر الوحدة شامل الضريبة</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <form id="checkout" class="card p-5 sm:p-6" novalidate>
+              <div class="flex items-center gap-2">
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-pink-50 text-pink-600 ring-1 ring-pink-100"><svg class="h-4 w-4"><use href="#i-card" /></svg></span>
+                <div>
+                  <h3 class="text-sm font-black text-gray-900">بيانات العميل</h3>
+                  <p class="text-[11px] font-semibold text-gray-400">نحتاجها لإصدار الفاتورة وإرسال كود التفعيل.</p>
+                </div>
+              </div>
+
+              <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="customer_name">الاسم الكامل <span class="text-pink-600">*</span></label>
+                  <input class="input" id="customer_name" name="customer_name" type="text" autocomplete="name" placeholder="مثال: نورة أحمد" maxlength="80" required />
+                  <p class="field-error" data-error-for="customer_name">أدخلي الاسم الكامل (حرفان على الأقل).</p>
+                </div>
+                <div>
+                  <label class="label" for="customer_email">البريد الإلكتروني <span class="text-pink-600">*</span></label>
+                  <input class="input" id="customer_email" name="customer_email" type="email" dir="ltr" autocomplete="email" placeholder="owner@example.com" maxlength="120" required />
+                  <p class="field-error" data-error-for="customer_email">أدخلي بريدًا إلكترونيًا صحيحًا.</p>
+                </div>
+                <div>
+                  <label class="label" for="customer_phone">رقم الهاتف / واتساب <span class="text-pink-600">*</span></label>
+                  <div class="flex gap-2">
+                    <span class="grid shrink-0 place-items-center rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs font-black text-gray-500 num" dir="ltr">+973</span>
+                    <input class="input" id="customer_phone" name="customer_phone" type="tel" dir="ltr" inputmode="numeric" autocomplete="tel-national" placeholder="3XXXXXXX" maxlength="15" required />
+                  </div>
+                  <p class="field-error" data-error-for="customer_phone">أدخلي رقم هاتف صحيح (7 أرقام على الأقل).</p>
+                </div>
+                <div>
+                  <label class="label" for="customer_area">المنطقة <span class="text-pink-600">*</span></label>
+                  <input class="input" id="customer_area" name="customer_area" type="text" list="areas" autocomplete="address-level2" placeholder="مثال: الرفاع" maxlength="80" required />
+                  <datalist id="areas">
+                    <option value="المنامة"></option><option value="المحرق"></option><option value="الرفاع"></option>
+                    <option value="مدينة حمد"></option><option value="مدينة عيسى"></option><option value="البديع"></option>
+                    <option value="السنابس"></option><option value="سترة"></option><option value="الدراز"></option>
+                    <option value="الجدحفص"></option><option value="سار"></option><option value="الزلاق"></option>
+                    <option value="عراد"></option><option value="الحد"></option><option value="أخرى"></option>
+                  </datalist>
+                  <p class="field-error" data-error-for="customer_area">أدخلي المنطقة.</p>
+                </div>
+              </div>
+
+              <div class="mt-5 rounded-2xl border border-pink-100 bg-pink-50/40 p-4">
+                <div class="flex items-start gap-3">
+                  <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-pink-600 ring-1 ring-pink-100"><svg class="h-5 w-5"><use href="#i-card" /></svg></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p class="text-xs font-black text-gray-900">طريقة الدفع: Benefit Pay</p>
+                        <p class="mt-0.5 text-[11px] font-semibold text-gray-500">متجر اوج — تحويل مباشر</p>
+                      </div>
+                      <span class="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">الطريقة المعتمدة</span>
+                    </div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 ring-1 ring-pink-100">
+                      <span class="text-[11px] font-bold text-gray-500">رقم Benefit Pay</span>
+                      <b class="num text-lg font-black tracking-wider text-gray-900" dir="ltr">33999819</b>
+                      <button type="button" id="copy-benefit" class="btn btn-soft btn-sm ms-auto">
+                        <svg class="h-3.5 w-3.5"><use href="#i-copy" /></svg>
+                        نسخ
+                      </button>
+                    </div>
+                    <p class="mt-2 text-[11px] font-semibold leading-relaxed text-gray-500">
+                      حوّلي مبلغ <b class="text-gray-800">150.000 د.ب</b> (أو إجمالي الكمية) إلى الرقم أعلاه، ثم أرسلي إيصال التحويل على واتساب.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="notice notice-warn mt-5">
+                <svg><use href="#i-alert" /></svg>
+                <span><b>تنبيه إلزامي:</b> لم يتم اعتماد الشراء إلا بعد التأكد من الدفع. سيصلك كود التفعيل مباشرة بعد الدفع على واتساب.</span>
+              </div>
+
+              <label class="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-gray-200 bg-white p-3 text-xs font-bold leading-relaxed text-gray-600">
+                <input type="checkbox" id="terms" class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300" required />
+                <span>أقر بأن الطلب لا يُعتمد إلا بعد تأكيد الدفع، وأن كود التفعيل يُرسل يدويًا على واتساب بعد التحقق.</span>
+              </label>
+              <p class="field-error" data-error-for="terms">يجب الموافقة على شروط الاعتماد قبل إتمام الطلب.</p>
+
+              <button type="submit" class="btn btn-primary mt-5 w-full py-3 text-base">
+                <svg class="h-5 w-5"><use href="#i-check" /></svg>
+                <span>إتمام الدفع وإرسال الفاتورة</span>
+              </button>
+              <p class="mt-2 text-center text-[10px] font-bold text-gray-400">سيتم فتح واتساب لإرسال الفاتورة إلى البائع، ويمكنك مراجعتها أولًا.</p>
+            </form>
+          </div>
+
+          <!-- Summary -->
+          <aside class="card overflow-hidden lg:sticky lg:top-24">
+            <div class="border-b border-pink-100 bg-gradient-to-br from-pink-50 to-white px-5 py-4">
+              <h3 class="text-sm font-black text-gray-900">ملخص الطلب</h3>
+              <p class="mt-0.5 text-[11px] font-semibold text-gray-500">الأسعار بالدينار البحريني وشاملة الضريبة.</p>
+            </div>
+            <div class="p-5">
+              <div class="invoice-row"><span>سعر الوحدة</span><span class="num">150.000 د.ب</span></div>
+              <div class="invoice-row"><span>الكمية</span><span class="num" id="sum-qty">1</span></div>
+              <div class="invoice-row"><span>القيمة الصافية</span><span class="num" id="sum-net">136.364 د.ب</span></div>
+              <div class="invoice-row"><span>ضريبة 10%</span><span class="num" id="sum-vat">13.636 د.ب</span></div>
+              <div class="invoice-row !border-0 !pb-0"><span class="!text-sm !text-gray-900">الإجمالي</span><b class="num !text-xl !text-pink-700" id="sum-total">150.000 د.ب</b></div>
+
+              <div class="mt-5 rounded-xl bg-pink-50/60 p-3 text-[11px] font-bold leading-relaxed text-pink-900 ring-1 ring-pink-100">
+                💡 بعد إتمام الدفع، أرسلي صورة الإيصال على واتساب <b class="num" dir="ltr">33999819</b> لتسريع التفعيل.
+              </div>
+
+              <a href="#checkout" class="btn btn-ghost mt-4 w-full sm:hidden">إكمال البيانات</a>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Invoice / confirmation -->
+        <div id="order-result" class="mt-8" hidden>
+          <div class="card overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-pink-100 bg-gradient-to-br from-emerald-50 to-white px-5 py-4">
+              <div class="flex items-center gap-3">
+                <span class="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"><svg class="h-5 w-5"><use href="#i-check" /></svg></span>
+                <div>
+                  <h3 class="text-sm font-black text-gray-900">تم تجهيز طلبك بنجاح</h3>
+                  <p class="text-[11px] font-semibold text-gray-500" id="order-status">بانتظار تأكيد الدفع</p>
+                </div>
+              </div>
+              <span class="pill bg-amber-50 text-amber-700 ring-1 ring-amber-200" id="order-badge">لم يُعتمد بعد</span>
+            </div>
+
+            <div class="grid gap-6 p-5 lg:grid-cols-[1fr_.8fr] sm:p-6">
+              <div class="invoice" id="invoice-card">
+                <div class="invoice-head flex flex-wrap items-start justify-between gap-3 p-5">
+                  <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.22em] text-pink-600">AWJ Salon Cloud</p>
+                    <h4 class="mt-1 text-lg font-black text-gray-900">فاتورة طلب</h4>
+                    <p class="mt-0.5 text-[11px] font-bold text-gray-500">سنة أولى — نظام إدارة صالونات</p>
+                  </div>
+                  <div class="text-end">
+                    <p class="text-[10px] font-bold text-gray-400">رقم الطلب</p>
+                    <p class="num text-xs font-black text-gray-800" id="invoice-number">—</p>
+                    <p class="mt-1 text-[10px] font-bold text-gray-400" id="invoice-date">—</p>
+                  </div>
+                </div>
+                <div class="p-5">
+                  <div class="invoice-row"><span>العميل</span><b id="invoice-name">—</b></div>
+                  <div class="invoice-row"><span>البريد الإلكتروني</span><b class="num" dir="ltr" id="invoice-email">—</b></div>
+                  <div class="invoice-row"><span>الهاتف</span><b class="num" dir="ltr" id="invoice-phone">—</b></div>
+                  <div class="invoice-row"><span>المنطقة</span><b id="invoice-area">—</b></div>
+                  <div class="my-3 border-t border-dashed border-pink-100"></div>
+                  <div class="invoice-row"><span>المنتج</span><b>نظام إدارة صالونات (سنة أولى) × <span id="invoice-qty">1</span></b></div>
+                  <div class="invoice-row"><span>القيمة الصافية</span><span class="num" id="invoice-net">—</span></div>
+                  <div class="invoice-row"><span>ضريبة 10%</span><span class="num" id="invoice-vat">—</span></div>
+                  <div class="invoice-row"><span>الإجمالي شامل الضريبة</span><b class="num !text-pink-700" id="invoice-total">—</b></div>
+                  <div class="invoice-row"><span>طريقة الدفع</span><b>Benefit Pay — 33999819</b></div>
+                  <div class="invoice-row"><span>حالة الاعتماد</span><b class="!text-amber-700">بانتظار تأكيد الدفع</b></div>
+                  <div class="notice notice-warn mt-4">
+                    <svg><use href="#i-alert" /></svg>
+                    <span>لم يتم اعتماد الشراء إلا بعد التأكد من الدفع. سيصلك كود التفعيل مباشرة بعد الدفع على واتساب.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <div class="notice notice-ok">
+                  <svg><use href="#i-check" /></svg>
+                  <span id="order-message">تم إنشاء الفاتورة. أرسلها على واتساب الآن، وسيتم تأكيد الدفع ثم إرسال كود التفعيل.</span>
+                </div>
+                <a id="resend-wa" href="#" target="_blank" rel="noopener" class="btn btn-wa w-full">
+                  <svg class="h-5 w-5"><use href="#i-whatsapp" /></svg>
+                  إرسال الفاتورة على واتساب
+                </a>
+                <button type="button" id="print-invoice" class="btn btn-ghost w-full">
+                  <svg class="h-4 w-4"><use href="#i-printer" /></svg>
+                  طباعة / حفظ الفاتورة PDF
+                </button>
+                <button type="button" id="new-order" class="btn btn-ghost w-full">
+                  تعديل الطلب أو إنشاء طلب جديد
+                </button>
+                <div class="rounded-xl bg-gray-50 p-3 text-[11px] font-semibold leading-relaxed text-gray-500 ring-1 ring-gray-100">
+                  <b class="text-gray-700">رقم الدفع:</b> <span class="num" dir="ltr">33999819</span> — متجر اوج.<br />
+                  <b class="text-gray-700">بعد التحويل:</b> أرسل صورة الإيصال على نفس المحادثة لتأكيد الدفع.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ / TRUST ============ -->
+    <section class="bg-gradient-to-b from-white to-pink-50/60 py-16 sm:py-20">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6">
+        <div class="text-center">
+          <p class="text-[11px] font-black uppercase tracking-[0.28em] text-pink-600">أسئلة شائعة</p>
+          <h2 class="mt-3 text-3xl font-black tracking-tight text-gray-900">قبل أن تطلب</h2>
+        </div>
+        <div class="mt-8 space-y-3">
+          <details class="card group p-5" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-gray-900">هل السعر شامل كل شيء؟<span class="text-pink-600 transition group-open:rotate-45">+</span></summary>
+            <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500">نعم. 150 د.ب شاملة ضريبة 10%، وتشمل الدومين والمستودع وقاعدة البيانات وربط واتساب لإشعارات الحجز للسنة الأولى.</p>
+          </details>
+          <details class="card group p-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-gray-900">كيف يتم الدفع؟<span class="text-pink-600 transition group-open:rotate-45">+</span></summary>
+            <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500">الدفع عبر Benefit Pay إلى الرقم 33999819 (متجر اوج). بعد التحويل أرسل الفاتورة أو صورة الإيصال على واتساب.</p>
+          </details>
+          <details class="card group p-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-gray-900">متى يصلك كود التفعيل؟<span class="text-pink-600 transition group-open:rotate-45">+</span></summary>
+            <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500">يصلك كود التفعيل مباشرة بعد التأكد من الدفع. لم يتم اعتماد الشراء إلا بعد التأكد من الدفع.</p>
+          </details>
+          <details class="card group p-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-gray-900">هل أحتاج خبرة تقنية؟<span class="text-pink-600 transition group-open:rotate-45">+</span></summary>
+            <p class="mt-3 text-sm font-medium leading-relaxed text-gray-500">لا. بعد استلام كود التفعيل، تفتحين صفحة التهيئة وتتبعين خطوات بسيطة لربط GitHub وSupabase ثم إطلاق النظام.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-pink-100 bg-white py-8">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-start">
+      <div>
+        <p class="text-sm font-extrabold text-gray-900">AWJ Salon Cloud</p>
+        <p class="mt-0.5 text-[11px] font-semibold text-gray-400">نظام إدارة صالونات · البحرين</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-bold text-gray-500">
+        <a href="index.html" class="hover:text-pink-700">الموقع الرئيسي</a>
+        <a href="privacy.html" class="hover:text-pink-700">سياسة الخصوصية</a>
+        <a href="terms.html" class="hover:text-pink-700">شروط الاستخدام</a>
+        <a href="https://wa.me/97333999819" target="_blank" rel="noopener" class="hover:text-emerald-700">واتساب</a>
+      </div>
+    </div>
+    <p class="mt-5 border-t border-pink-100 pt-4 text-center text-[10px] font-medium text-gray-400">© <span id="year">2026</span> AWJ Salon Cloud · جميع الحقوق محفوظة</p>
+  </footer>
+
+  <a class="wa-float" href="https://wa.me/97333999819?text=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D9%86%D8%B8%D8%A7%D9%85%20%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%B5%D8%A7%D9%84%D9%88%D9%86%D8%A7%D8%AA" target="_blank" rel="noopener" aria-label="تواصل معنا على واتساب">
+    <svg><use href="#i-whatsapp" /></svg>
+    <span>تواصل معنا</span>
+  </a>
+
+  <div id="print-area"></div>
+
+  <script>
+    /*
+     * Sales page settings. Public values only — never put a Supabase service
+     * key, an Evolution key or a payment secret here. The order webhook only
+     * forwards the invoice to the seller's WhatsApp; activation stays manual.
+     */
+    const CONFIG = Object.assign({
+      BASE_PRICE: 150,
+      VAT_RATE: 0.10,
+      CURRENCY: 'د.ب',
+      SELLER_WHATSAPP: '97333999819',
+      BENEFIT_NUMBER: '33999819',
+      BENEFIT_NAME: 'متجر اوج',
+      ORDER_WEBHOOK_URL: 'https://n8n.awj-bh.cloud/webhook/salon-order'
+    }, (typeof window !== 'undefined' && window.APP_CONFIG) ? window.APP_CONFIG : {})
+
+    const state = { qty: 1, lastOrder: null }
+
+    const $ = (id) => document.getElementById(id)
+    const money = (value) => Number(value).toFixed(3) + ' ' + CONFIG.CURRENCY
+    const digits = (value) => String(value || '').replace(/\D/g, '')
+    const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+
+    function totals() {
+      const gross = CONFIG.BASE_PRICE * state.qty
+      const net = gross / (1 + CONFIG.VAT_RATE)
+      return { gross, net, vat: gross - net }
+    }
+
+    function renderTotals() {
+      const t = totals()
+      $('qty-value').textContent = String(state.qty)
+      $('cart-badge').textContent = String(state.qty)
+      $('cart-count-label').textContent = state.qty === 1 ? 'منتج واحد' : state.qty + ' منتجات'
+      $('sum-qty').textContent = String(state.qty)
+      $('sum-net').textContent = money(t.net)
+      $('sum-vat').textContent = money(t.vat)
+      $('sum-total').textContent = money(t.gross)
+      $('qty-minus').disabled = state.qty <= 1
+      $('qty-plus').disabled = state.qty >= 10
+    }
+
+    $('qty-minus').addEventListener('click', () => { if (state.qty > 1) { state.qty--; renderTotals() } })
+    $('qty-plus').addEventListener('click', () => { if (state.qty < 10) { state.qty++; renderTotals() } })
+
+    // ---------- validation ----------
+    function showError(id, show) {
+      const field = $(id)
+      const error = document.querySelector('[data-error-for="' + id + '"]')
+      if (field) field.classList.toggle('invalid', Boolean(show))
+      if (error) error.classList.toggle('show', Boolean(show))
+    }
+
+    function readCustomer() {
+      return {
+        name: $('customer_name').value.trim(),
+        email: $('customer_email').value.trim(),
+        phone: digits($('customer_phone').value),
+        area: $('customer_area').value.trim()
+      }
+    }
+
+    function validate() {
+      const c = readCustomer()
+      const checks = {
+        customer_name: c.name.length >= 2,
+        customer_email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(c.email),
+        customer_phone: c.phone.length >= 7 && c.phone.length <= 15,
+        customer_area: c.area.length >= 2,
+        terms: $('terms').checked
+      }
+      Object.keys(checks).forEach((key) => showError(key, !checks[key]))
+      const firstBad = Object.keys(checks).find((key) => !checks[key])
+      if (firstBad) {
+        const target = $(firstBad)
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          try { target.focus({ preventScroll: true }) } catch (_e) { target.focus() }
+        }
+        return null
+      }
+      return c
+    }
+
+    // ---------- order / invoice ----------
+    function newOrderId() {
+      const now = new Date()
+      const stamp = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0')
+      const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
+      return 'AWJ-ORD-' + stamp + '-' + rand
+    }
+
+    function buildOrder(customer) {
+      const t = totals()
+      const createdAt = new Date()
+      return {
+        order_id: newOrderId(),
+        created_at: createdAt.toISOString(),
+        created_at_label: createdAt.toLocaleString('ar-BH', { dateStyle: 'medium', timeStyle: 'short' }),
+        customer,
+        phone_full: '+973' + customer.phone.replace(/^0+/, ''),
+        items: [{ name: 'نظام إدارة الصالونات — السنة الأولى', quantity: state.qty, unit_price: CONFIG.BASE_PRICE }],
+        totals: { net: Number(t.net.toFixed(3)), vat: Number(t.vat.toFixed(3)), gross: Number(t.gross.toFixed(3)), currency: 'BHD' },
+        payment: { method: 'Benefit Pay', number: CONFIG.BENEFIT_NUMBER, account: CONFIG.BENEFIT_NAME, status: 'pending_confirmation' }
+      }
+    }
+
+    function invoiceText(order) {
+      const c = order.customer
+      return [
+        '🧾 *فاتورة طلب — AWJ Salon Cloud*',
+        'رقم الطلب: ' + order.order_id,
+        'التاريخ: ' + order.created_at_label,
+        '',
+        '👤 العميل: ' + c.name,
+        '📧 البريد: ' + c.email,
+        '📱 الهاتف: ' + order.phone_full,
+        '📍 المنطقة: ' + c.area,
+        '',
+        '🛍 المنتج: نظام إدارة الصالونات — السنة الأولى',
+        'الكمية: ' + order.items[0].quantity,
+        'القيمة الصافية: ' + money(order.totals.net),
+        'ضريبة 10%: ' + money(order.totals.vat),
+        '*الإجمالي شامل الضريبة: ' + money(order.totals.gross) + '*',
+        '',
+        '💳 طريقة الدفع: Benefit Pay',
+        'رقم الدفع: ' + CONFIG.BENEFIT_NUMBER + ' (' + CONFIG.BENEFIT_NAME + ')',
+        '📌 الحالة: بانتظار تأكيد الدفع',
+        '',
+        '⚠️ لم يتم اعتماد الشراء إلا بعد التأكد من الدفع.',
+        '✅ سيصلك كود التفعيل مباشرة بعد الدفع على واتساب.'
+      ].join('\n')
+    }
+
+    function waLink(text) {
+      return 'https://wa.me/' + CONFIG.SELLER_WHATSAPP + '?text=' + encodeURIComponent(text)
+    }
+
+    function renderInvoice(order) {
+      $('invoice-number').textContent = order.order_id
+      $('invoice-date').textContent = order.created_at_label
+      $('invoice-name').textContent = order.customer.name
+      $('invoice-email').textContent = order.customer.email
+      $('invoice-phone').textContent = order.phone_full
+      $('invoice-area').textContent = order.customer.area
+      $('invoice-qty').textContent = String(order.items[0].quantity)
+      $('invoice-net').textContent = money(order.totals.net)
+      $('invoice-vat').textContent = money(order.totals.vat)
+      $('invoice-total').textContent = money(order.totals.gross)
+      $('resend-wa').href = waLink(invoiceText(order))
+      $('order-result').hidden = false
+      $('order-result').scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+
+    function postOrder(order) {
+      const url = String(CONFIG.ORDER_WEBHOOK_URL || '').trim()
+      if (!url || !/^https:\/\//.test(url)) return Promise.resolve({ skipped: true })
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'buy-page',
+          order_id: order.order_id,
+          created_at: order.created_at,
+          customer: order.customer,
+          phone_full: order.phone_full,
+          items: order.items,
+          totals: order.totals,
+          payment: order.payment,
+          invoice_text: invoiceText(order)
+        })
+      }).then(async (res) => {
+        let data = null
+        try { data = await res.json() } catch (_e) { data = null }
+        if (!res.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status))
+        return data || { ok: true }
+      })
+    }
+
+    $('checkout').addEventListener('submit', (event) => {
+      event.preventDefault()
+      const customer = validate()
+      if (!customer) return
+
+      const order = buildOrder(customer)
+      state.lastOrder = order
+      renderInvoice(order)
+
+      // Open WhatsApp inside the click handler so browsers allow the popup.
+      const wa = waLink(invoiceText(order))
+      try { window.open(wa, '_blank', 'noopener') } catch (_e) { /* the visible button still works */ }
+
+      $('order-status').textContent = 'جارٍ إرسال إشعار الطلب…'
+      postOrder(order)
+        .then((result) => {
+          if (result && result.skipped) {
+            $('order-status').textContent = 'الفاتورة جاهزة — أرسليها على واتساب'
+            $('order-message').textContent = 'تم تجهيز الفاتورة. اضغطي «إرسال الفاتورة على واتساب» لإكمال الطلب.'
+          } else {
+            $('order-status').textContent = 'تم إرسال إشعار الطلب للبائع'
+            $('order-message').textContent = 'وصل إشعار الطلب إلى البائع. أرسلي الفاتورة أو صورة الإيصال على واتساب، وسيتم تأكيد الدفع ثم إرسال كود التفعيل.'
+          }
+        })
+        .catch(() => {
+          $('order-status').textContent = 'الفاتورة جاهزة — أرسليها على واتساب'
+          $('order-message').textContent = 'تعذّر إرسال الإشعار تلقائيًا. اضغطي «إرسال الفاتورة على واتساب» لإكمال الطلب.'
+        })
+    })
+
+    $('print-invoice').addEventListener('click', () => {
+      if (!state.lastOrder) return
+      const order = state.lastOrder
+      $('print-area').innerHTML =
+        '<div style="font-family:Cairo,sans-serif;direction:rtl;color:#111827">' +
+        '<h1 style="font-size:20px;margin:0 0 4px">فاتورة طلب — AWJ Salon Cloud</h1>' +
+        '<p style="margin:0 0 16px;color:#6b7280;font-size:12px">' + escapeHtml(order.order_id) + ' · ' + escapeHtml(order.created_at_label) + '</p>' +
+        '<p style="font-size:13px;line-height:2"><b>العميل:</b> ' + escapeHtml(order.customer.name) + '<br><b>البريد:</b> ' + escapeHtml(order.customer.email) + '<br><b>الهاتف:</b> ' + escapeHtml(order.phone_full) + '<br><b>المنطقة:</b> ' + escapeHtml(order.customer.area) + '</p>' +
+        '<hr style="border:0;border-top:1px dashed #d1d5db;margin:14px 0">' +
+        '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr><td style="padding:6px 0">نظام إدارة الصالونات — السنة الأولى × ' + order.items[0].quantity + '</td><td style="text-align:left">' + money(order.totals.gross) + '</td></tr>' +
+        '<tr><td style="padding:6px 0;color:#6b7280">القيمة الصافية</td><td style="text-align:left;color:#6b7280">' + money(order.totals.net) + '</td></tr>' +
+        '<tr><td style="padding:6px 0;color:#6b7280">ضريبة 10%</td><td style="text-align:left;color:#6b7280">' + money(order.totals.vat) + '</td></tr>' +
+        '<tr><td style="padding:10px 0;font-weight:800;border-top:1px solid #e5e7eb">الإجمالي شامل الضريبة</td><td style="text-align:left;font-weight:800;border-top:1px solid #e5e7eb">' + money(order.totals.gross) + '</td></tr></table>' +
+        '<p style="font-size:12px;line-height:2;margin-top:14px">طريقة الدفع: Benefit Pay — ' + CONFIG.BENEFIT_NUMBER + ' (' + CONFIG.BENEFIT_NAME + ')<br>الحالة: بانتظار تأكيد الدفع</p>' +
+        '<p style="margin-top:14px;padding:10px;border:1px solid #fde68a;background:#fffbeb;font-size:12px">لم يتم اعتماد الشراء إلا بعد التأكد من الدفع. سيصلك كود التفعيل مباشرة بعد الدفع على واتساب.</p>' +
+        '</div>'
+      window.print()
+    })
+
+    $('new-order').addEventListener('click', () => {
+      $('order-result').hidden = true
+      $('checkout').scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+
+    $('copy-benefit').addEventListener('click', async function () {
+      const button = this
+      const original = button.innerHTML
+      const done = () => {
+        button.textContent = 'تم النسخ ✓'
+        setTimeout(() => { button.innerHTML = original }, 1800)
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(CONFIG.BENEFIT_NUMBER)
+          done()
+        } else {
+          throw new Error('clipboard unavailable')
+        }
+      } catch (_e) {
+        const area = document.createElement('textarea')
+        area.value = CONFIG.BENEFIT_NUMBER
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        try { document.execCommand('copy'); done() } catch (_err) { button.textContent = CONFIG.BENEFIT_NUMBER }
+        area.remove()
+      }
+    })
+
+    $('year').textContent = String(new Date().getFullYear())
+    renderTotals()
+  </script>
+</body>
+</html>

@@ -922,7 +922,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ success: true, site_url: $('12. Prepare Config & Keys').item.json.siteUrl, admin_url: $('12. Prepare Config & Keys').item.json.adminUrl, supabase_url: $('12. Prepare Config & Keys').item.json.supabaseUrl, salon_name: $('12. Prepare Config & Keys').item.json.displayName }) }}"
+        "responseBody": "={{ JSON.stringify({ success: true, site_url: $('12. Prepare Config & Keys').item.json.siteUrl, admin_url: $('12. Prepare Config & Keys').item.json.adminUrl, supabase_url: $('12. Prepare Config & Keys').item.json.supabaseUrl, salon_name: $('12. Prepare Config & Keys').item.json.displayName, github_username: $('2. Get GitHub Username').item.json.login, custom_domain: String($('Webhook Trigger').item.json.body.custom_domain || '').trim().toLowerCase(), custom_domain_url: (String($('Webhook Trigger').item.json.body.custom_domain || '').trim() ? 'https://' + String($('Webhook Trigger').item.json.body.custom_domain).trim().toLowerCase() + '/' : ''), cname_target: $('2. Get GitHub Username').item.json.login + '.github.io' }) }}"
       },
       "id": "respond-success",
       "name": "19. Respond with Live URLs",
@@ -958,6 +958,72 @@
         1990,
         220
       ]
+    },
+    {
+      "id": "a7c1e2f0-2b44-4c1e-9a10-6d5b8f3c1101",
+      "name": "Has Custom Domain?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4410,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "custom-domain-exists",
+              "leftValue": "={{ String($('Webhook Trigger').item.json.body.custom_domain || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a7c1e2f0-2b44-4c1e-9a10-6d5b8f3c1102",
+      "name": "15b. Set Custom Domain",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4410,
+        380
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.github.com/repos/' + $('2. Get GitHub Username').item.json.login + '/' + $('Webhook Trigger').item.json.body.salon_slug + '/pages' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('1. GitHub Exchange Token').item.json.access_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ cname: String($('Webhook Trigger').item.json.body.custom_domain || '').trim().toLowerCase() }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -1181,7 +1247,7 @@
       "main": [
         [
           {
-            "node": "16. Check WhatsApp Number",
+            "node": "Has Custom Domain?",
             "type": "main",
             "index": 0
           }
@@ -1299,6 +1365,35 @@
         [
           {
             "node": "6. Create Supabase Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Custom Domain?": {
+      "main": [
+        [
+          {
+            "node": "15b. Set Custom Domain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "16. Check WhatsApp Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15b. Set Custom Domain": {
+      "main": [
+        [
+          {
+            "node": "16. Check WhatsApp Number",
             "type": "main",
             "index": 0
           }

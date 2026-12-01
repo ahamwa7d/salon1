@@ -103,6 +103,7 @@ salon-pos/
 ├── index.html              # Landing page + SPA UI (Arabic RTL / English LTR)
 ├── admin.html              # Shortcut that opens the manager login (index.html?entry=admin)
 ├── install.html            # One-click installer: licence → GitHub OAuth → Supabase OAuth → launch
+├── buy.html                # Sales page: product, cart, Benefit Pay, invoice + WhatsApp handoff
 ├── privacy.html            # Legal page shell — content comes from the database
 ├── terms.html              # Legal page shell — content comes from the database
 ├── usage-policy.html       # Legal page shell — content comes from the database
@@ -112,6 +113,7 @@ salon-pos/
 ├── config.example.js       # Template for window.APP_CONFIG
 ├── schema.sql              # Complete database schema executed by the installer
 ├── salon-full-auto-installer.json  # n8n workflow (seller-side, never uploaded)
+├── salon-order-notify.json         # n8n workflow: order webhook → WhatsApp (placeholders only)
 ├── img/
 │   ├── og-cover.jpg        # Fallback social sharing image
 │   ├── icon-192.png        # Home-screen icon (Android)
@@ -146,7 +148,7 @@ salon-pos/
 └── robots.txt              # Keeps the POS out of search engines
 ```
 
-**Deploy only:** `index.html`, `admin.html`, `install.html`, `privacy.html`, `terms.html`, `usage-policy.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `img/`, `.htaccess`, `robots.txt` and the per-install `config.js`. Never upload `src/`, `supabase/`, `setup/`, `clients/`, `schema.sql`, `salon-full-auto-installer.json`, `package.json`, `tailwind.config.js` or `node_modules/`.
+**Deploy only:** `index.html`, `admin.html`, `install.html`, `buy.html`, `privacy.html`, `terms.html`, `usage-policy.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `img/`, `.htaccess`, `robots.txt` and the per-install `config.js`. Never upload `src/`, `supabase/`, `setup/`, `clients/`, `schema.sql`, `salon-full-auto-installer.json`, `salon-order-notify.json`, `package.json`, `tailwind.config.js` or `node_modules/`.
 Never upload `src/`, `supabase/`, `setup/`, `clients/`, `package.json`, `tailwind.config.js` or `node_modules/`.
 The shipped JavaScript is minified, and `.htaccess` returns 404 for those source paths even if a
 copy is left behind.
@@ -307,7 +309,7 @@ Service pictures live in `img/services/` and are matched by service name (`servi
 
 The customer never touches code. `install.html` walks through three screens:
 
-1. **Salon data** — licence key, English slug, manager email/password, WhatsApp number.
+1. **Salon data** — licence key, English slug, optional custom domain, manager email/password, WhatsApp number.
 2. **Accounts** — GitHub OAuth (repository + Pages) then Supabase OAuth (project + database), each on the
    customer's own account. No password or personal access token ever reaches the seller.
 3. **Launch** — the page POSTs to the n8n webhook (`N8N_WEBHOOK_URL`) and shows the live booking and
@@ -322,7 +324,11 @@ The n8n workflow (`salon-full-auto-installer.json`) then:
 5. runs `schema.sql` through the Management API,
 6. creates the manager Auth user (the `auth.users` trigger fills `public.admins`),
 7. pushes the generated `config.js` (URL + publishable key + salon name) to the repository,
-8. enables GitHub Pages, sends the WhatsApp welcome message and marks the licence `used`.
+8. enables GitHub Pages, applies the custom-domain `CNAME` when one was supplied, sends the WhatsApp welcome message and marks the licence `used`.
+
+When a custom domain is entered, `install.html` shows the DNS records before launch (CNAME for a
+subdomain, four GitHub Pages A records for an apex domain). After the DNS provider propagates the
+records, enable **HTTPS** in the repository's GitHub Pages settings; GitHub issues the certificate.
 
 The licence table lives in the seller's master project, never in a client project. Create it once with
 `supabase/salon-licenses.sql`; it seeds `TEST-1234` for end-to-end testing.
@@ -369,6 +375,23 @@ It lists the six required Config Variables (`master_supabase_url`, `master_servi
 `github_client_id`, `github_client_secret`, `evo_instance`, `evo_apikey`), whether the HTTP Basic Auth
 credential is attached to **4. Supabase Exchange Token**, and whether the webhook is active. Exit code
 is 1 until everything is in place.
+
+### Sales page & order notifications
+
+`buy.html` is the public product page: 150 BHD/year including VAT, a cart, customer details
+(name, email, phone, area), the fixed Benefit Pay number `33999819` (متجر اوج), and an invoice that is
+sent to the seller on WhatsApp. Purchases stay **pending** until the seller confirms the payment; the
+activation code is then sent manually on WhatsApp.
+
+The page posts the invoice to the `salon-order` n8n webhook. Upload and activate it with:
+
+```bash
+npm run deploy:order-workflow
+npm run deploy:order-workflow -- --test   # sends one test invoice to the seller
+```
+
+Evolution values are read at deploy time from `~/.config/salon/n8n.json` and are never committed.
+`salon-order-notify.json` keeps only `YOUR_…` placeholders in the repository.
 
 Nothing else is client-specific: the salon name, logo, contact details, social links, SEO text and the
 three legal pages all live in the `settings` table and are edited from the dashboard. Every installation

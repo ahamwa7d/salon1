@@ -32,6 +32,38 @@ export function buildPayload(workflow) {
   }
 }
 
+/** A value the repository template contains instead of a real setting. */
+export function isPlaceholderValue(value) {
+  const text = String(value == null ? '' : value).trim()
+  return text === '' || /^YOUR[_-]/i.test(text) || /^%%/.test(text) || /YOUR[_-][A-Z]/i.test(text)
+}
+
+function configAssignments(workflow) {
+  const node = (workflow && workflow.nodes || []).find((item) => item.name === 'Config Variables')
+  return node && node.parameters && node.parameters.assignments
+    ? node.parameters.assignments.assignments
+    : null
+}
+
+/**
+ * The committed workflow contains placeholders for secrets. When deploying
+ * over an existing workflow, keep the real values already stored in n8n so an
+ * upload never blanks out the live credentials.
+ */
+export function mergeLiveConfig(local, live) {
+  const localItems = configAssignments(local)
+  const liveItems = configAssignments(live)
+  if (!localItems || !liveItems) return local
+  const liveValues = new Map(liveItems.map((item) => [item.name, String(item.value == null ? '' : item.value)]))
+  for (const item of localItems) {
+    const liveValue = liveValues.get(item.name)
+    if (isPlaceholderValue(item.value) && liveValue && !isPlaceholderValue(liveValue)) {
+      item.value = liveValue
+    }
+  }
+  return local
+}
+
 export function credentialsPath() {
   return path.join(homedir(), '.config', 'salon', 'n8n.json')
 }
@@ -61,8 +93,7 @@ async function main() {
   console.log('  n8n: ' + url + '  (الاعتماد من: ' + source + ')')
 
   const local = JSON.parse(await readFile(path.join(root, 'salon-full-auto-installer.json'), 'utf8'))
-  const payload = buildPayload(local)
-  console.log('  الملف المحلي: ' + payload.nodes.length + ' عقدة')
+  console.log('  الملف المحلي: ' + (local.nodes || []).length + ' عقدة')
 
   const headers = { 'X-N8N-API-KEY': key, 'Content-Type': 'application/json', Accept: 'application/json' }
   const call = async (method, route, body) => {
@@ -76,15 +107,22 @@ async function main() {
 
   const list = await call('GET', '/api/v1/workflows?limit=100')
   const existing = findByName(list.data)
+  let full = null
   if (existing) {
-    const full = await call('GET', '/api/v1/workflows/' + existing.id)
+    full = await call('GET', '/api/v1/workflows/' + existing.id)
     const dir = path.join(root, 'backups')
     await mkdir(dir, { recursive: true })
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     const backup = path.join(dir, 'n8n-' + existing.id + '-' + stamp + '.json')
     await writeFile(backup, JSON.stringify(full, null, 2))
     console.log('  نسخة احتياطية: ' + path.relative(root, backup))
+    const before = JSON.stringify(local)
+    mergeLiveConfig(local, full)
+    if (JSON.stringify(local) !== before) console.log('  تم الحفاظ على القيم الحقيقية من n8n بدل placeholders الملف.')
   }
+
+  const payload = buildPayload(local)
+  console.log('  عدد العقد للرفع: ' + payload.nodes.length)
 
   const saved = existing
     ? await call('PUT', '/api/v1/workflows/' + existing.id, payload)

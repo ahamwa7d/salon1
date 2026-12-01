@@ -1,0 +1,173 @@
+{
+  "name": "Salon Order Notify",
+  "nodes": [
+    {
+      "id": "0b8f0f5a-6a0e-4f3c-9c4e-2f7a1d9b2301",
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "9d3c1a7e-4b62-4f88-8f1a-2c5e6d7b8a90",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "salon-order",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "0b8f0f5a-6a0e-4f3c-9c4e-2f7a1d9b2302",
+      "name": "Config Variables",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "evo-api-url",
+              "name": "evo_api_url",
+              "value": "https://YOUR-EVOLUTION-HOST",
+              "type": "string"
+            },
+            {
+              "id": "evo-instance",
+              "name": "evo_instance",
+              "value": "YOUR_INSTANCE",
+              "type": "string"
+            },
+            {
+              "id": "evo-apikey",
+              "name": "evo_apikey",
+              "value": "YOUR_EVOLUTION_API_KEY",
+              "type": "string"
+            },
+            {
+              "id": "seller-whatsapp",
+              "name": "seller_whatsapp",
+              "value": "YOUR_SELLER_NUMBER",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b8f0f5a-6a0e-4f3c-9c4e-2f7a1d9b2303",
+      "name": "Build Invoice Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        220
+      ],
+      "parameters": {
+        "jsCode": "const incoming = $('Order Webhook').item.json;\nconst body = incoming.body || incoming;\nconst clean = (value, max) => String(value == null ? '' : value).trim().slice(0, max || 300);\nconst customer = body.customer || {};\nconst name = clean(customer.name, 80);\nconst email = clean(customer.email, 120);\nconst phone = clean((body.phone_full || customer.phone || ''), 24);\nconst area = clean(customer.area, 80);\nif (!name || !phone) {\n  throw new Error('الطلب يحتاج اسم العميل ورقم الهاتف');\n}\nconst qty = Math.min(10, Math.max(1, parseInt((body.items && body.items[0] && body.items[0].quantity) || 1, 10)));\nconst unit = 150;\nconst gross = unit * qty;\nconst net = gross / 1.1;\nconst vat = gross - net;\nconst money = (value) => Number(value).toFixed(3) + ' د.ب';\nconst orderId = clean(body.order_id, 40) || ('AWJ-ORD-' + Date.now());\nconst createdAt = clean(body.created_at, 40);\nconst dateLabel = createdAt ? new Date(createdAt).toLocaleString('ar-BH', { dateStyle: 'medium', timeStyle: 'short' }) : new Date().toLocaleString('ar-BH', { dateStyle: 'medium', timeStyle: 'short' });\nconst message = [\n  '🧾 *طلب شراء جديد — AWJ Salon Cloud*',\n  'رقم الطلب: ' + orderId,\n  'التاريخ: ' + dateLabel,\n  '',\n  '👤 الاسم: ' + name,\n  '📧 البريد: ' + (email || '—'),\n  '📱 الهاتف: ' + phone,\n  '📍 المنطقة: ' + (area || '—'),\n  '',\n  '🛍 المنتج: نظام إدارة الصالونات — السنة الأولى × ' + qty,\n  'القيمة الصافية: ' + money(net),\n  'ضريبة 10%: ' + money(vat),\n  '*الإجمالي شامل الضريبة: ' + money(gross) + '*',\n  '',\n  '💳 الدفع: Benefit Pay — 33999819 (متجر اوج)',\n  '📌 الحالة: بانتظار تأكيد الدفع',\n  '',\n  '⚠️ لم يتم اعتماد الشراء إلا بعد التأكد من الدفع.',\n  '✅ سيصلك كود التفعيل مباشرة بعد الدفع على واتساب.'\n].join('\\n');\nreturn [{ json: { order_id: orderId, name, email, phone_full: phone, area, qty, gross, net, vat, message } }];"
+      }
+    },
+    {
+      "id": "0b8f0f5a-6a0e-4f3c-9c4e-2f7a1d9b2304",
+      "name": "Notify Seller",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Variables').item.json.evo_api_url + '/message/sendText/' + $('Config Variables').item.json.evo_instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Config Variables').item.json.evo_apikey }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Config Variables').item.json.seller_whatsapp, text: $('Build Invoice Message').item.json.message }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "0b8f0f5a-6a0e-4f3c-9c4e-2f7a1d9b2305",
+      "name": "Order Received",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, order_id: $('Build Invoice Message').item.json.order_id, notified: !($json && $json.error), message: 'تم استلام الطلب. لم يتم اعتماد الشراء إلا بعد التأكد من الدفع، وسيصلك كود التفعيل بعد الدفع.' }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Variables": {
+      "main": [
+        [
+          {
+            "node": "Build Invoice Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Invoice Message": {
+      "main": [
+        [
+          {
+            "node": "Notify Seller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Seller": {
+      "main": [
+        [
+          {
+            "node": "Order Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

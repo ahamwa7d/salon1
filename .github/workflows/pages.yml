@@ -52,7 +52,7 @@ jobs:
           fi
 
           mkdir -p _site
-          cp index.html admin.html install.html privacy.html terms.html usage-policy.html \
+          cp index.html admin.html install.html buy.html privacy.html terms.html usage-policy.html \
              manifest.webmanifest sw.js robots.txt CNAME .nojekyll _site/
           cp -r css img js _site/
 

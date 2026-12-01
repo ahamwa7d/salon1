@@ -38,3 +38,25 @@ test('install.html posts the salon slug to the n8n webhook', async () => {
   assert.match(html, /salon_slug/)
   assert.match(html, /fetch\(N8N_WEBHOOK_URL/)
 })
+
+test('install.html accepts an optional custom domain and shows DNS records', async () => {
+  const html = await readFile(path.join(root, 'install.html'), 'utf8')
+  assert.match(html, /id="custom_domain"/)
+  assert.match(html, /id="dns-box"/)
+  assert.match(html, /185\.199\.108\.153/)
+  assert.match(html, /custom_domain: state\.custom_domain\.trim\(\)/)
+})
+
+test('the installer sets the GitHub Pages CNAME when a domain is supplied', async () => {
+  const wf = await workflow()
+  const gate = wf.nodes.find((node) => node.name === 'Has Custom Domain?')
+  const domain = wf.nodes.find((node) => node.name === '15b. Set Custom Domain')
+  assert.ok(gate, 'domain gate node exists')
+  assert.ok(domain, 'custom-domain node exists')
+  assert.equal(domain.parameters.method, 'PATCH')
+  assert.match(domain.parameters.url, /\/pages'/)
+  assert.match(domain.parameters.jsonBody, /cname:/)
+  assert.equal(wf.connections['15. Enable GitHub Pages'].main[0][0].node, 'Has Custom Domain?')
+  assert.equal(wf.connections['Has Custom Domain?'].main[0][0].node, '15b. Set Custom Domain')
+  assert.equal(wf.connections['Has Custom Domain?'].main[1][0].node, '16. Check WhatsApp Number')
+})
