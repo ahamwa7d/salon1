@@ -199,6 +199,14 @@ Use the **publishable / anon** key only. Never put the `service_role` key in the
 `GOOGLE_CLIENT_ID` is optional and only enables the browser-side Drive backup (section 5.1). It is a
 public OAuth client ID, not a secret. Leave it empty to hide the feature with an Arabic notice.
 
+The matching **client secret** never goes into `config.js`, HTML, JS or this repository: the browser flow
+uses a token only. It is kept on the seller's machine in `~/.config/salon/google.json` (outside the repo,
+ACL set to the owner). `npm run test:setup` fails if a `GOCSPX-…` secret, a GitHub token, a
+`sb_secret_…` key or an activation code ever appears in a public file. The same scan runs from
+`npm run verify:secrets` and from the committed `.githooks/pre-commit` hook (enable it once per clone
+with `git config core.hooksPath .githooks`). To rotate, create a new client secret in Google Cloud
+Console, update `~/.config/salon/google.json`, and rerun the tests.
+
 `config.js` is **git-ignored**, so the template repository never contains a real project. The one-click
 installer writes it for the client. For a manual install, copy `config.example.js` to `config.js`, or run
 `npm run configure`, then edit the values. While the file is missing (or still contains `%%…%%`

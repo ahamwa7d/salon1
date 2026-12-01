@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse commits that would publish a credential or an unused activation code.
+# Enable once per clone with:  git config core.hooksPath .githooks
+node setup/secrets-scan.mjs || exit 1

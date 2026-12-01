@@ -15,7 +15,8 @@
     "deploy:order-workflow": "node setup/upload-order-workflow.mjs",
     "verify:backup": "node setup/verify-backup.mjs",
     "verify:workflow": "node setup/verify-workflow.mjs",
-    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs setup/verify-workflow.test.mjs setup/order-workflow.test.mjs"
+    "verify:secrets": "node setup/secrets-scan.mjs",
+    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs setup/verify-workflow.test.mjs setup/order-workflow.test.mjs setup/secrets.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
