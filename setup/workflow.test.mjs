@@ -39,6 +39,17 @@ test('install.html posts the salon slug to the n8n webhook', async () => {
   assert.match(html, /fetch\(N8N_WEBHOOK_URL/)
 })
 
+test('an unknown licence still reaches the invalid-licence responder', async () => {
+  const wf = await workflow()
+  const check = wf.nodes.find((node) => node.name === 'Check License Key')
+  assert.equal(check.alwaysOutputData, true, 'an empty lookup must still emit one item')
+  const invalid = wf.nodes.find((node) => node.name === 'Respond Invalid License')
+  assert.equal(invalid.parameters.responseCode, 403)
+  assert.match(invalid.parameters.responseBody, /success: false/)
+  const gate = wf.nodes.find((node) => node.name === 'Is License Valid?')
+  assert.match(gate.parameters.conditions.conditions[0].leftValue, /\$json\.id/)
+})
+
 test('install.html and the workflow share the Supabase OAuth client id', async () => {
   const html = await readFile(path.join(root, 'install.html'), 'utf8')
   const match = html.match(/SUPABASE_CLIENT_ID = "([^"]+)"/)
