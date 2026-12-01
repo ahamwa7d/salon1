@@ -98,6 +98,7 @@ export function oauthFingerprint(oauth) {
 export async function ensureBasicAuthCredential(call, oauth) {
   const name = String(oauth.credentialName || 'Supabase OAuth — Salon Provisioner')
   const fingerprint = oauthFingerprint(oauth)
+  const savedFingerprint = String(oauth.credentialFingerprint || oauth.fingerprint || '')
   let staleId = ''
 
   if (oauth.credentialId) {
@@ -105,7 +106,7 @@ export async function ensureBasicAuthCredential(call, oauth) {
       const existing = await call('GET', '/api/v1/credentials/' + encodeURIComponent(oauth.credentialId))
       if (existing && existing.id) {
         // Same secret (or an older deploy that did not record a fingerprint): reuse.
-        if (!oauth.fingerprint || oauth.fingerprint === fingerprint) {
+        if (!savedFingerprint || savedFingerprint === fingerprint) {
           return { id: String(existing.id), name: String(existing.name || name), fingerprint }
         }
         staleId = String(existing.id) // the stored secret is from an older client
@@ -117,7 +118,7 @@ export async function ensureBasicAuthCredential(call, oauth) {
     const list = await call('GET', '/api/v1/credentials?limit=200')
     const found = ((list && list.data) || []).find((item) => item && item.name === name && item.type === 'httpBasicAuth')
     if (found) {
-      if (!oauth.fingerprint) return { id: String(found.id), name: String(found.name), fingerprint }
+      if (!savedFingerprint) return { id: String(found.id), name: String(found.name), fingerprint }
       staleId = String(found.id)
     }
   }

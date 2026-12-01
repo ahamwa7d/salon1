@@ -157,7 +157,7 @@ test('ensureBasicAuthCredential creates the Basic Auth credential once', async (
 })
 
 test('ensureBasicAuthCredential reuses a credential for the same secret', async () => {
-  const oauth = { clientId: 'cid', clientSecret: 'csecret', credentialId: 'cred1', fingerprint: oauthFingerprint({ clientId: 'cid', clientSecret: 'csecret' }) }
+  const oauth = { clientId: 'cid', clientSecret: 'csecret', credentialId: 'cred1', credentialFingerprint: oauthFingerprint({ clientId: 'cid', clientSecret: 'csecret' }) }
   const n8n = fakeN8n([{ id: 'cred1', name: 'Supabase OAuth — Salon Provisioner', type: 'httpBasicAuth' }])
   const result = await ensureBasicAuthCredential(n8n.call, oauth)
   assert.equal(result.id, 'cred1')
@@ -166,7 +166,7 @@ test('ensureBasicAuthCredential reuses a credential for the same secret', async 
 
 test('ensureBasicAuthCredential replaces a credential after the secret changes', async () => {
   const old = oauthFingerprint({ clientId: 'cid', clientSecret: 'old' })
-  const oauth = { clientId: 'cid', clientSecret: 'new', credentialId: 'cred1', fingerprint: old }
+  const oauth = { clientId: 'cid', clientSecret: 'new', credentialId: 'cred1', credentialFingerprint: old }
   const n8n = fakeN8n([{ id: 'cred1', name: 'Supabase OAuth — Salon Provisioner', type: 'httpBasicAuth' }])
   const result = await ensureBasicAuthCredential(n8n.call, oauth)
   assert.notEqual(result.id, 'cred1')
