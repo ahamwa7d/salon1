@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#db2777" />
+  <script>
+    /* The sales page belongs to the seller's site only. Client salons are
+       cloned from this template and keep their own index.html. */
+    (function () {
+      var salesHosts = ['salon.awj-bh.com', 'www.salon.awj-bh.com', 'localhost', '127.0.0.1']
+      if (salesHosts.indexOf(location.hostname) === -1) location.replace('index.html')
+    })()
+  </script>
   <title>نظام إدارة الصالونات — AWJ Salon Cloud</title>
   <meta name="description" content="نظام إدارة وحجز صالونات متكامل: موقع بدومين خاص، قاعدة بيانات، لوحة إدارة، تقارير ضريبية وربط واتساب. 150 د.ب شامل الضريبة للسنة الأولى." />
 

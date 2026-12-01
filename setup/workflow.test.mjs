@@ -60,3 +60,12 @@ test('the installer sets the GitHub Pages CNAME when a domain is supplied', asyn
   assert.equal(wf.connections['Has Custom Domain?'].main[0][0].node, '15b. Set Custom Domain')
   assert.equal(wf.connections['Has Custom Domain?'].main[1][0].node, '16. Check WhatsApp Number')
 })
+
+test('the sales banner and buy page stay on the seller host only', async () => {
+  const home = await readFile(path.join(root, 'index.html'), 'utf8')
+  const buy = await readFile(path.join(root, 'buy.html'), 'utf8')
+  assert.match(home, /includes\(location\.hostname\)/)
+  assert.match(home, /wa\.me\/97333999819/)
+  assert.match(buy, /location\.replace\('index\.html'\)/)
+  assert.match(buy, /33999819/)
+})

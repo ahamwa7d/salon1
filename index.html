@@ -372,7 +372,7 @@
           <a href="#about" class="transition hover:text-pink-700" @click.prevent="scrollToId('about')" x-text="t('site_nav_about')"></a>
           <a href="#booking" class="transition hover:text-pink-700" @click.prevent="scrollToId('booking')" x-text="t('site_nav_booking')"></a>
           <a href="#contact" class="transition hover:text-pink-700" @click.prevent="scrollToId('contact')" x-text="t('site_nav_contact')"></a>
-          <a href="buy.html" class="rounded-lg bg-pink-50 px-2.5 py-1 text-pink-700 ring-1 ring-pink-100 transition hover:bg-pink-100">اشترِ النظام</a>
+          <a href="buy.html" x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" class="rounded-lg bg-pink-50 px-2.5 py-1 text-pink-700 ring-1 ring-pink-100 transition hover:bg-pink-100">اشترِ النظام</a>
         </nav>
 
         <div class="ms-auto flex items-center gap-1.5 sm:gap-2">
@@ -380,7 +380,7 @@
             <button type="button" class="lang-btn" :class="{ 'lang-btn-active': lang === 'ar' }" @click="setLang('ar')" aria-label="العربية" title="العربية">ع</button>
             <button type="button" class="lang-btn" :class="{ 'lang-btn-active': lang === 'en' }" @click="setLang('en')" aria-label="English" title="English">EN</button>
           </div>
-          <a href="buy.html" class="btn btn-soft btn-sm hidden sm:inline-flex" aria-label="اشترِ النظام">
+          <a href="buy.html" x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" class="btn btn-soft btn-sm hidden sm:inline-flex" aria-label="اشترِ النظام">
             <svg class="h-4 w-4"><use href="#i-cart" /></svg>
             <span>اشترِ الآن</span>
           </a>
@@ -395,7 +395,7 @@
         <a href="#about" class="nav-btn" @click.prevent="scrollToId('about')" x-text="t('site_nav_about')"></a>
         <a href="#booking" class="nav-btn" @click.prevent="scrollToId('booking')" x-text="t('site_nav_booking')"></a>
         <a href="#contact" class="nav-btn" @click.prevent="scrollToId('contact')" x-text="t('site_nav_contact')"></a>
-        <a href="buy.html" class="nav-btn bg-pink-50 text-pink-700">اشترِ النظام</a>
+        <a href="buy.html" x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" class="nav-btn bg-pink-50 text-pink-700">اشترِ النظام</a>
       </nav>
     </header>
 
@@ -421,7 +421,7 @@
       </div>
 
       <!-- Sales banner: this deployment is also the product page host. -->
-      <section class="border-b border-pink-200/60 bg-gradient-to-l from-pink-600 via-rose-600 to-pink-500">
+      <section x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" x-cloak class="border-b border-pink-200/60 bg-gradient-to-l from-pink-600 via-rose-600 to-pink-500">
         <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div class="flex items-start gap-3 sm:items-center">
             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
@@ -459,7 +459,7 @@
             <a href="#services" class="btn border border-white/25 bg-white/10 px-6 py-3 text-base text-white backdrop-blur transition hover:bg-white/20" @click.prevent="scrollToId('services')">
               <span x-text="t('hero_cta_services')"></span>
             </a>
-            <a href="buy.html" class="btn border border-white/25 bg-white/10 px-6 py-3 text-base text-white backdrop-blur transition hover:bg-white/20">
+            <a href="buy.html" x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" class="btn border border-white/25 bg-white/10 px-6 py-3 text-base text-white backdrop-blur transition hover:bg-white/20">
               <svg class="h-5 w-5"><use href="#i-cart" /></svg>
               <span>اشترِ نظامك الآن</span>
             </a>
@@ -812,6 +812,7 @@
 
     <!-- Direct WhatsApp contact for the owner (sales + support). -->
     <a href="https://wa.me/97333999819?text=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D9%86%D8%B8%D8%A7%D9%85%20%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%B5%D8%A7%D9%84%D9%88%D9%86%D8%A7%D8%AA"
+       x-show="['salon.awj-bh.com','localhost','127.0.0.1'].includes(location.hostname)" x-cloak
        target="_blank" rel="noopener" aria-label="تواصل معنا على واتساب"
        class="fixed bottom-5 end-5 z-50 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-sm font-extrabold text-white shadow-xl shadow-emerald-900/30 transition hover:-translate-y-0.5 hover:bg-emerald-700">
       <svg class="h-5 w-5"><use href="#i-whatsapp" /></svg>
