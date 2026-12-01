@@ -353,11 +353,14 @@ The licence table lives in the seller's master project, never in a client projec
 3. Import `salon-full-auto-installer.json` into n8n and fill its **Config Variables** node
    (`master_supabase_url`, `master_service_role_key`, GitHub/Supabase OAuth client IDs and secrets,
    template owner/repo, WhatsApp/Evolution keys).
-4. Add **HTTP Basic Auth** credentials to the Supabase token node.
+4. Attach **HTTP Basic Auth** (Supabase client ID + client secret) to **4. Supabase Exchange Token**.
+   `npm run deploy:workflow` creates and links it automatically from `~/.config/salon/supabase-oauth.json`
+   (never committed).
 5. Activate the workflow and keep `https://n8n.awj-bh.cloud/webhook/salon-auto-install` reachable.
-6. Fill the three constants at the top of `install.html` (`GITHUB_CLIENT_ID`, `SUPABASE_CLIENT_ID`,
-   `N8N_WEBHOOK_URL`) and deploy it. Register the **exact** page URL as the OAuth callback in both the
-   GitHub OAuth App and the Supabase OAuth App (`https://salon.awj-bh.com/install.html` for production).
+6. The three constants at the top of `install.html` (`GITHUB_CLIENT_ID`, `SUPABASE_CLIENT_ID`,
+   `N8N_WEBHOOK_URL`) are already filled in this repository. Replace them if you use your own OAuth apps,
+   and register the **exact** page URL as the OAuth callback in both the GitHub OAuth App and the Supabase
+   OAuth App (`https://salon.awj-bh.com/install.html` for production).
 7. Open `install.html` yourself and run it once with `TEST-1234`.
 
 Uploading the workflow from this repository (instead of importing by hand):
@@ -369,7 +372,9 @@ npm run deploy:workflow
 It reads `N8N_URL` + `N8N_API_KEY` from the environment, or from the local file
 `~/.config/salon/n8n.json` (`{ "n8n": { "baseUrl": "…", "apiKey": "…" } }`, never committed), updates
 the workflow with the same name after saving a rollback copy under `backups/`, and prints the verified
-node count and `google_client_id`. The workflow stays **inactive**; activate it in n8n only after the
+node count and `google_client_id`. When `~/.config/salon/supabase-oauth.json` exists it also creates the
+`httpBasicAuth` credential (if missing) and links it to **4. Supabase Exchange Token**, so the secret is
+only ever stored encrypted inside n8n. The workflow stays **inactive**; activate it in n8n only after the
 `Config Variables` placeholders are filled. `opencode.json`, `.n8n.local.json` and `backups/` are
 git-ignored so an API key or a workflow export never reaches GitHub.
 

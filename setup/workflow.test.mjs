@@ -39,6 +39,18 @@ test('install.html posts the salon slug to the n8n webhook', async () => {
   assert.match(html, /fetch\(N8N_WEBHOOK_URL/)
 })
 
+test('install.html and the workflow share the Supabase OAuth client id', async () => {
+  const html = await readFile(path.join(root, 'install.html'), 'utf8')
+  const match = html.match(/SUPABASE_CLIENT_ID = "([^"]+)"/)
+  assert.ok(match, 'SUPABASE_CLIENT_ID constant exists')
+  assert.match(match[1], /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+  const wf = await workflow()
+  const vars = wf.nodes.find((node) => node.name === 'Config Variables')
+  const assignment = vars.parameters.assignments.assignments.find((item) => item.name === 'supabase_client_id')
+  assert.equal(assignment.value, match[1])
+  assert.doesNotMatch(assignment.value, /^YOUR_/)
+})
+
 test('install.html accepts an optional custom domain and shows DNS records', async () => {
   const html = await readFile(path.join(root, 'install.html'), 'utf8')
   assert.match(html, /id="custom_domain"/)

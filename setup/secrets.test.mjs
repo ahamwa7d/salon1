@@ -32,22 +32,36 @@ test('git ignores local credentials, backups and the live connection file', () =
   }
 })
 
-test('the local Google secret stays outside the repository', () => {
-  const local = path.join(os.homedir(), '.config', 'salon', 'google.json')
-  if (!existsSync(local)) return // machine without the secret file (CI or another computer)
-  const saved = JSON.parse(readFileSync(local, 'utf8'))
-  assert.match(saved.clientSecret || '', /^GOCSPX-[A-Za-z0-9_-]{20,}$/)
-  const inside = local.toLowerCase().startsWith(root.toLowerCase() + path.sep)
-  assert.equal(inside, false, 'the secret file must live outside the repo')
-  const hits = []
-  for (const file of allFiles(root)) {
-    let text = ''
-    try {
-      text = readFileSync(file, 'utf8')
-    } catch {
-      continue
-    }
-    if (text.includes(saved.clientSecret)) hits.push(path.relative(root, file))
+const LOCAL_SECRETS = [
+  {
+    label: 'Google OAuth',
+    file: path.join(os.homedir(), '.config', 'salon', 'google.json'),
+    pattern: /^GOCSPX-[A-Za-z0-9_-]{20,}$/
+  },
+  {
+    label: 'Supabase OAuth',
+    file: path.join(os.homedir(), '.config', 'salon', 'supabase-oauth.json'),
+    pattern: /^[A-Za-z0-9_-]{30,}$/
   }
-  assert.deepEqual(hits, [], 'the Google client secret was found in: ' + hits.join(', '))
+]
+
+test('local OAuth secrets stay outside the repository', () => {
+  for (const item of LOCAL_SECRETS) {
+    if (!existsSync(item.file)) continue // machine without the secret file (CI or another computer)
+    const saved = JSON.parse(readFileSync(item.file, 'utf8'))
+    assert.match(saved.clientSecret || '', item.pattern, item.label + ' secret format')
+    const inside = item.file.toLowerCase().startsWith(root.toLowerCase() + path.sep)
+    assert.equal(inside, false, item.label + ' secret file must live outside the repo')
+    const hits = []
+    for (const file of allFiles(root)) {
+      let text = ''
+      try {
+        text = readFileSync(file, 'utf8')
+      } catch {
+        continue
+      }
+      if (text.includes(saved.clientSecret)) hits.push(path.relative(root, file))
+    }
+    assert.deepEqual(hits, [], item.label + ' client secret was found in: ' + hits.join(', '))
+  }
 })
