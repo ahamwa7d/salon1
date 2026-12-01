@@ -19,6 +19,9 @@ test('the order workflow sends a WhatsApp notification before replying', async (
   assert.equal(wf.connections['Order Webhook'].main[0][0].node, 'Config Variables')
   assert.equal(wf.connections['Notify Seller'].main[0][0].node, 'Order Received')
   assert.equal(wf.nodes.find((node) => node.name === 'Order Webhook').parameters.path, 'salon-order')
+  const code = wf.nodes.find((node) => node.name === 'Build Invoice Message').parameters.jsCode
+  assert.match(code, /source !== 'buy-page'/)
+  assert.match(code, /honeypot/)
 })
 
 test('the repository template keeps Evolution values as placeholders', async () => {

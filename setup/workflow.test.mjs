@@ -68,4 +68,5 @@ test('the sales banner and buy page stay on the seller host only', async () => {
   assert.match(home, /wa\.me\/97333999819/)
   assert.match(buy, /location\.replace\('index\.html'\)/)
   assert.match(buy, /33999819/)
+  assert.match(buy, /id="company_website"/)
 })

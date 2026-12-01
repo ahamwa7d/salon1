@@ -491,6 +491,11 @@
               </label>
               <p class="field-error" data-error-for="terms">يجب الموافقة على شروط الاعتماد قبل إتمام الطلب.</p>
 
+              <div class="hidden" aria-hidden="true">
+                <label for="company_website">Website</label>
+                <input id="company_website" name="company_website" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+
               <button type="submit" class="btn btn-primary mt-5 w-full py-3 text-base">
                 <svg class="h-5 w-5"><use href="#i-check" /></svg>
                 <span>إتمام الدفع وإرسال الفاتورة</span>
@@ -809,6 +814,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source: 'buy-page',
+          honeypot: $('company_website').value,
           order_id: order.order_id,
           created_at: order.created_at,
           customer: order.customer,
