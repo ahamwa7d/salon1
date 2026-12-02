@@ -391,9 +391,11 @@ is 1 until everything is in place.
 
 ### Sales page & order notifications
 
-`buy.html` is the public product page: 150 BHD/year including VAT, a cart, customer details
+`buy.html` is the public product page: 150 BHD for the first year (domain and booking
+notifications included), a cart, customer details
 (name, email, phone, area), the fixed Benefit Pay number `33999819` (متجر اوج), and an invoice that is
-sent to the seller on WhatsApp. Purchases stay **pending** until the seller confirms the payment; the
+sent to the seller on WhatsApp. Domain renewal is optional at 10 BHD/year; booking notifications renew
+at 50 BHD/year only on request. Purchases stay **pending** until the seller confirms the payment; the
 activation code is then sent manually on WhatsApp.
 
 The page posts the invoice to the `salon-order` n8n webhook. Upload and activate it with:

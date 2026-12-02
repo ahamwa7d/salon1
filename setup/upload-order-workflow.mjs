@@ -107,7 +107,7 @@ async function main() {
       customer: { name: 'اختبار النظام', email: 'test@example.com', phone: '30000000', area: 'المنامة' },
       phone_full: '+97330000000',
       items: [{ name: 'نظام إدارة الصالونات — السنة الأولى', quantity: 1, unit_price: 150 }],
-      totals: { net: 136.364, vat: 13.636, gross: 150, currency: 'BHD' },
+      totals: { total: 150, currency: 'BHD' },
       payment: { method: 'Benefit Pay', number: '33999819', account: 'متجر اوج', status: 'pending_confirmation' }
     }
     const res = await fetch(webhookUrl(url), {
