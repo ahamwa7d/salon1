@@ -29,6 +29,32 @@ const sb = isConfigured()
   ? window.supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_ANON_KEY)
   : null
 
+// External storage layer (Sheets archive + Drive files). The module is built to
+// js/storage.min.js and loaded before this file.
+const storageLib = (typeof window !== 'undefined' && window.SalonStorage) ? window.SalonStorage : null
+
+const safeBrowserStorage = (() => {
+  try {
+    const probe = '__salon_storage_probe__'
+    window.localStorage.setItem(probe, '1')
+    window.localStorage.removeItem(probe)
+    return window.localStorage
+  } catch (_e) {
+    return null
+  }
+})()
+
+const SHEET_OUTBOX = storageLib
+  ? storageLib.createOutbox(safeBrowserStorage, 'salon_sheet_outbox:' + String(APP_CONFIG.SUPABASE_URL || 'local'))
+  : null
+
+// Explicit column lists keep Supabase egress small: never SELECT * on a table
+// that has grown with history. Keep these in sync with schema.sql.
+const SERVICE_COLUMNS = 'id,name_ar,name_en,price,image_url,is_active,created_at'
+const APPT_COLUMNS = 'id,invoice_no,client_name,client_phone,service_id,staff_id,appointment_date,payment_proof,status,total_price,commission_amount,notes,created_at'
+const APPT_SELECT = APPT_COLUMNS + ',services(name_ar,name_en),staff(name,commission_rate)'
+const EXPENSE_COLUMNS = 'id,title,amount,method,notes,vendor_name,vendor_vat_no,invoice_no,vat_amount,staff_id,created_by,spent_at,created_at'
+
 const CHART_COLORS = ['#db2777', '#f472b6', '#fb7185', '#a855f7', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b']
 
 // ---------------------------------------------------------------------------
@@ -270,6 +296,8 @@ document.addEventListener('alpine:init', () => {
     sheetSyncing: false,
     sheetLog: [],
     sheetLogLoading: false,
+    sheetHealth: { ok: 0, pending: 0, failed: 0, last_success: null },
+    sheetRetrying: false,
 
     // ---- Google Drive backup & restore (browser OAuth, drive.file) ----
     backup: {
@@ -743,7 +771,10 @@ document.addEventListener('alpine:init', () => {
     async loadServices() {
       if (!sb) return
       if (this.user) {
-        const { data, error } = await sb.from('services').select('*').order('created_at', { ascending: true })
+        const { data, error } = await sb.from('services')
+          .select(SERVICE_COLUMNS)
+          .order('created_at', { ascending: true })
+          .limit(200)
         if (!error) this.services = data || []
         return
       }
@@ -762,6 +793,7 @@ document.addEventListener('alpine:init', () => {
         const { data, error } = await sb.from('staff')
           .select('id,name,phone,commission_rate,is_active,created_at,username,login_enabled')
           .order('created_at', { ascending: true })
+          .limit(200)
         if (!error) this.staff = data || []
         return
       }
@@ -777,7 +809,9 @@ document.addEventListener('alpine:init', () => {
     async loadSettings() {
       if (!sb) return
       if (this.user) {
-        const { data, error } = await sb.from('settings').select('*')
+        const { data, error } = await sb.from('settings')
+          .select('setting_key,setting_value')
+          .limit(500)
         if (error) return
         const map = {}
         ;(data || []).forEach(r => { map[r.setting_key] = r.setting_value })
@@ -785,6 +819,9 @@ document.addEventListener('alpine:init', () => {
         this.staffCodeSet = Boolean(map.staff_app_code_hash)
         delete map.staff_app_code_hash
         this.settings = map
+        // Resume any record that failed to reach the Sheet from a previous visit.
+        this.flushSheetOutbox()
+        this.loadSheetHealth()
         return
       }
       if (this.staffSession) {
@@ -1222,6 +1259,23 @@ document.addEventListener('alpine:init', () => {
           if (data) this.lastBooking.invoiceText = data
         } catch (_e) { /* the WhatsApp button stays hidden without the text */ }
       }
+      // Immediate client-side Sheet write for managers. The database trigger
+      // remains the durable server-side writer for public/staff bookings.
+      this.mirrorSheet('appointment', {
+        id: newId,
+        invoice_no: invoiceNo,
+        created_at: new Date().toISOString(),
+        appointment_date: this.toSalonISO(p.appointment_date),
+        client_name: p.client_name.trim(),
+        client_phone: p.client_phone.trim(),
+        total_price: total,
+        status: 'pending',
+        service_name_ar: svc ? svc.name_ar : '',
+        service_name_en: svc ? svc.name_en : '',
+        staff_name: stf ? stf.name : '',
+        payment_proof: p.payment_proof.trim(),
+        notes: p.notes.trim()
+      }, this.settings)
       this.showToast('success', this.t('booking_created'))
       this.maybeAutoBackup()
       this.resetPos()
@@ -1343,10 +1397,11 @@ document.addEventListener('alpine:init', () => {
       const start = new Date(this.bhDay(new Date()) + 'T00:00:00+03:00')
       const end = new Date(start.getTime() + 86400000)
       const { data, error } = await sb.from('appointments')
-        .select('*, services(name_ar, name_en), staff(name, commission_rate)')
+        .select(APPT_SELECT)
         .gte('appointment_date', start.toISOString())
         .lt('appointment_date', end.toISOString())
         .order('appointment_date', { ascending: true })
+        .limit(500)
       this.todayLoading = false
       if (!error) this.todaysAppts = data || []
     },
@@ -1358,6 +1413,7 @@ document.addEventListener('alpine:init', () => {
         return
       }
       a.status = status
+      this.mirrorSheet('appointment', Object.assign({}, a, { status }), this.settings)
       this.showToast('success', this.t('saved'))
       this.maybeAutoBackup()
       this.loadToday()
@@ -1380,7 +1436,7 @@ document.addEventListener('alpine:init', () => {
       if (!sb || !this.user) return
       this.apptsLoading = true
       let q = sb.from('appointments')
-        .select('*, services(name_ar, name_en), staff(name)')
+        .select(APPT_SELECT)
         .order('appointment_date', { ascending: false })
         .limit(500)
       if (this.apptFilter.status !== 'all') q = q.eq('status', this.apptFilter.status)
@@ -1589,12 +1645,20 @@ document.addEventListener('alpine:init', () => {
         this.showToast('error', this.t('sheet_url_invalid'))
         return
       }
+      // Legacy installs may still hold Base64 images. Refuse to write them back
+      // (the database constraint also blocks them); ask for a Drive upload.
+      const legacyImage = ['logo_url', 'hero_image_url', 'about_image_url']
+        .find(k => /^data:image\//i.test(String(this.settings[k] || '')))
+      if (legacyImage) {
+        this.showToast('error', this.t('image_base64_blocked'))
+        return
+      }
       // Bare values such as "instagram.com/salon" are completed to https://.
       ;['social_instagram', 'social_tiktok', 'social_snapchat', 'social_facebook', 'social_x', 'social_youtube'].forEach(k => {
         const v = String(this.settings[k] || '').trim()
         this.settings[k] = v && !/^https?:\/\//i.test(v) ? 'https://' + v.replace(/^\/+/, '') : v
       })
-      ;['logo_url', 'hero_image_url', 'about_image_url', 'map_url', 'social_whatsapp'].forEach(k => {
+      ;['logo_url', 'hero_image_url', 'about_image_url', 'map_url', 'social_whatsapp', 'google_drive_folder_id'].forEach(k => {
         this.settings[k] = String(this.settings[k] || '').trim()
       })
       const keys = [
@@ -1605,7 +1669,7 @@ document.addEventListener('alpine:init', () => {
         'social_x', 'social_youtube', 'social_whatsapp',
         'seo_title_ar', 'seo_title_en', 'seo_description_ar', 'seo_description_en',
         'admin_whatsapp', 'evolution_api_url', 'evolution_api_key', 'evolution_instance',
-        'vat_rate', 'vat_inclusive', 'vat_number', 'google_sheet_url'
+        'vat_rate', 'vat_inclusive', 'vat_number', 'google_sheet_url', 'google_drive_folder_id'
       ]
       const rows = keys
         // Never create empty rows for keys this database has not seeded yet:
@@ -1668,32 +1732,57 @@ document.addEventListener('alpine:init', () => {
         this.showToast('error', this.t('image_too_large'))
         return
       }
-      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
-      const path = this.user.id + '/' + key.replace(/_url$/, '') + '-' + Date.now() + '.' + ext
+      // Files live in the manager's own Google Drive. Supabase only keeps the
+      // Drive file id + display URL, never the image bytes or a Base64 string.
+      if (!storageLib || !googleClientId) {
+        this.showToast('error', this.t('image_drive_required'))
+        return
+      }
       this.logoUploading = true
-      const { error } = await sb.storage.from('branding').upload(path, file, {
-        cacheControl: '31536000',
-        upsert: false
+      try {
+        await requestGoogleToken('')
+        this.backup.connected = true
+      } catch (error) {
+        this.logoUploading = false
+        const code = String((error && error.message) || '')
+        this.showToast('error', code === 'gis_unavailable' ? this.t('backup_error_gis') : this.t('backup_error_auth'))
+        return
+      }
+      const folder = await storageLib.ensureDriveFolder({
+        token: googleToken,
+        name: 'Salon Branding — ' + this.backupName(),
+        parentId: String(this.settings.google_drive_folder_id || '').trim()
       })
-      if (error) {
+      if (!folder.ok) {
         this.logoUploading = false
         this.showToast('error', this.t('upload_failed'))
         return
       }
-      const { data } = sb.storage.from('branding').getPublicUrl(path)
-      const url = data && data.publicUrl ? data.publicUrl : ''
+      const safeKey = key.replace(/_url$/, '')
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const uploaded = await storageLib.uploadFileToDrive({
+        token: googleToken,
+        file,
+        name: safeKey + '-' + Date.now() + '.' + (ext || 'png'),
+        folderId: folder.id
+      })
       this.logoUploading = false
-      if (!url) {
+      if (!uploaded.ok) {
         this.showToast('error', this.t('upload_failed'))
         return
       }
+      const url = uploaded.url
+      const idKey = safeKey + '_drive_id'
       this.settings[key] = url
+      this.settings[idKey] = uploaded.id
       if (key === 'logo_url') this.publicInfo = { ...this.publicInfo, logo_url: url }
-      const { error: saveError } = await sb.from('settings').upsert(
+      const { error: saveError } = await sb.from('settings').upsert([
         { setting_key: key, setting_value: url },
-        { onConflict: 'setting_key' }
-      )
+        { setting_key: idKey, setting_value: uploaded.id }
+      ], { onConflict: 'setting_key' })
       if (!saveError) this.applyBranding()
+      this.saveStorageRef('drive_folder', 'branding', folder.id, folder.url || '')
+      this.saveStorageRef('drive_file', key, uploaded.id, uploaded.webViewLink || url)
       this.showToast(saveError ? 'error' : 'success', saveError ? this.t('error_generic') : this.t('image_uploaded'))
     },
 
@@ -1790,6 +1879,86 @@ document.addEventListener('alpine:init', () => {
     },
 
     // ---------------- Google Sheets ----------------
+    // The Apps Script URL is organisational setting only; the secret-free
+    // endpoint is safe in the browser but only admins can read it.
+    sheetEndpoint() {
+      const url = String(this.settings.google_sheet_url || '').trim()
+      return storageLib && storageLib.isSheetWebAppUrl(url) ? url : ''
+    },
+
+    // Push one record to the salon's Sheet immediately. The database trigger
+    // also posts it, and Apps Script upserts by invoice_no/id, so a retry is
+    // idempotent. When the browser is offline the record waits in the outbox.
+    async mirrorSheet(kind, row, settings) {
+      if (!storageLib || !this.user) return
+      const url = this.sheetEndpoint()
+      if (!url) return
+      const record = storageLib.toSheetRecord(kind, row, settings || this.settings)
+      if (!record) return
+      const key = storageLib.recordKey(kind, record)
+      const result = await storageLib.sendSheetRecord(url, record)
+      if (result.ok) {
+        if (SHEET_OUTBOX && key) SHEET_OUTBOX.remove(kind, key)
+        this.sheetHealth = Object.assign({}, this.sheetHealth, {
+          ok: Number(this.sheetHealth.ok || 0) + 1,
+          last_success: new Date().toISOString()
+        })
+        return
+      }
+      if (SHEET_OUTBOX && key) SHEET_OUTBOX.enqueue({ kind, key, payload: record })
+      this.showToast('error', this.t('sheet_sync_pending'))
+      this.loadSheetHealth()
+    },
+
+    async flushSheetOutbox() {
+      if (!storageLib || !SHEET_OUTBOX || !this.user) return
+      const url = this.sheetEndpoint()
+      if (!url || !SHEET_OUTBOX.size()) return
+      const result = await SHEET_OUTBOX.flush((entry) => storageLib.sendSheetRecord(url, entry.payload))
+      if (result.sent) {
+        this.showToast('success', this.t('sheet_sync_caught_up').replace('{count}', String(result.sent)))
+      }
+      this.loadSheetHealth()
+    },
+
+    async loadSheetHealth() {
+      if (!sb || !this.user) return
+      const { data, error } = await sb.rpc('admin_sheet_health')
+      if (!error && data) this.sheetHealth = data
+    },
+
+    async retryFailedSheets() {
+      if (!sb || !this.user || this.sheetRetrying) return
+      if (!this.sheetEndpoint()) {
+        this.showToast('error', this.t('sheet_url_missing'))
+        return
+      }
+      this.sheetRetrying = true
+      const { data, error } = await sb.rpc('admin_retry_failed_sheet', { p_limit: 100 })
+      this.sheetRetrying = false
+      if (error) {
+        this.errorToast(error)
+        return
+      }
+      this.showToast('success', this.t('sheet_retry_done').replace('{count}', String(data || 0)))
+      setTimeout(() => { this.loadSheetLog(); this.loadSheetHealth() }, 3000)
+    },
+
+    // Store the Drive/Sheet file id in Supabase as an organisational reference
+    // (never the file bytes). Older databases simply ignore the missing RPC.
+    async saveStorageRef(entity, key, externalId, url, metadata) {
+      if (!sb || !this.user || !externalId) return
+      try {
+        await sb.rpc('admin_save_storage_ref', {
+          p_entity: entity,
+          p_key: key || '',
+          p_external_id: String(externalId),
+          p_url: url || '',
+          p_metadata: metadata || {}
+        })
+      } catch (_e) { /* organisational metadata is best-effort */ }
+    },
+
     async testSheet() {
       if (!sb || !this.user) return
       if (!String(this.settings.google_sheet_url || '').trim()) {
@@ -2008,6 +2177,20 @@ document.addEventListener('alpine:init', () => {
         })
       })
       if (!created || !created.spreadsheetId) throw new Error('google_sheet_create')
+      // Sheets API always creates in My Drive. Move the file into the configured
+      // Drive folder through the Drive API, which does support parents.
+      const folderId = String(this.settings.google_drive_folder_id || '').trim()
+      if (folderId) {
+        try {
+          await googleApi('https://www.googleapis.com/drive/v3/files/' +
+            encodeURIComponent(created.spreadsheetId) +
+            '?addParents=' + encodeURIComponent(folderId) + '&fields=' + encodeURIComponent('id,parents'), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          })
+        } catch (_e) { /* keep the backup in My Drive when the folder is unavailable */ }
+      }
       return {
         id: created.spreadsheetId,
         url: 'https://docs.google.com/spreadsheets/d/' + created.spreadsheetId + '/edit'
@@ -2070,6 +2253,7 @@ document.addEventListener('alpine:init', () => {
         this.backup.connected = true
         const file = await this.ensureBackupSpreadsheet(this.backupName())
         await this.ensureBackupTabs(file.id)
+        this.saveStorageRef('sheet', 'backup', file.id, file.url)
         for (const table of BACKUP_TABLES) {
           this.backup.progress = this.t('backup_progress').replace('{table}', table.label)
           const rows = await this.selectAllRows(table)
@@ -2421,7 +2605,7 @@ function writeExpense_(ss, data) {
       }
       this.expensesLoading = true
       let q = sb.from('expenses')
-        .select('*, staff(name)')
+        .select(EXPENSE_COLUMNS + ',staff(name)')
         .order('spent_at', { ascending: false })
         .limit(1000)
       const f = this.expenseFilter
@@ -2469,8 +2653,9 @@ function writeExpense_(ss, data) {
       const spentAt = f.spent_at ? this.toSalonISO(f.spent_at + 'T12:00') : new Date().toISOString()
       this.expenseSaving = true
       let error = null
+      let newId = null
       if (this.user) {
-        const { error: err } = await sb.from('expenses').insert({
+        const { data, error: err } = await sb.from('expenses').insert({
           title,
           amount: Math.round(amount * 1000) / 1000,
           method: f.method,
@@ -2482,10 +2667,11 @@ function writeExpense_(ss, data) {
           staff_id: null,
           created_by: 'admin',
           spent_at: spentAt
-        })
+        }).select('id').single()
         error = err
+        if (data) newId = data.id
       } else if (this.staffSession) {
-        const { error: err } = await sb.rpc('staff_create_expense', {
+        const { data, error: err } = await sb.rpc('staff_create_expense', {
           p_token: this.staffSession.token,
           p_title: title,
           p_amount: amount,
@@ -2498,6 +2684,7 @@ function writeExpense_(ss, data) {
           p_vat_amount: vatAmount
         })
         error = err
+        if (data) newId = data
         if (error && String(error.message || '').includes('invalid_session')) {
           this.clearStaffSession()
           this.staffLoginOpen = true
@@ -2509,6 +2696,21 @@ function writeExpense_(ss, data) {
         this.errorToast(error)
         return
       }
+      this.mirrorSheet('expense', {
+        id: newId,
+        created_at: new Date().toISOString(),
+        spent_at: spentAt,
+        title,
+        amount,
+        method: f.method,
+        staff_name: this.staffSession ? this.staffSession.name : '',
+        created_by: this.user ? 'admin' : 'staff',
+        notes: (f.notes || '').trim(),
+        vendor_name: vendorName || '',
+        vendor_vat_no: vendorVatNo || '',
+        invoice_no: invoiceNo || '',
+        vat_amount: vatAmount
+      })
       this.showToast('success', this.t('expense_saved'))
       this.maybeAutoBackup()
       this.expenseForm = {
@@ -2538,15 +2740,17 @@ function writeExpense_(ss, data) {
       const to = new Date(this.report.to + 'T23:59:59.999+03:00')
       const [apptRes, expRes] = await Promise.all([
         sb.from('appointments')
-          .select('*, services(name_ar, name_en), staff(name)')
+          .select(APPT_SELECT)
           .gte('appointment_date', from.toISOString())
           .lte('appointment_date', to.toISOString())
-          .order('appointment_date', { ascending: true }),
+          .order('appointment_date', { ascending: true })
+          .limit(5000),
         sb.from('expenses')
-          .select('*, staff(name)')
+          .select('id,title,vendor_name,invoice_no,amount,vat_amount,method,spent_at,created_by,staff(name)')
           .gte('spent_at', from.toISOString())
           .lte('spent_at', to.toISOString())
           .order('spent_at', { ascending: false })
+          .limit(5000)
       ])
       this.reportLoading = false
       if (apptRes.error) {
@@ -2783,10 +2987,11 @@ function writeExpense_(ss, data) {
       const from = new Date(this.vat.from + 'T00:00:00+03:00')
       const to = new Date(this.vat.to + 'T23:59:59.999+03:00')
       let q = sb.from('appointments')
-        .select('*, services(name_ar, name_en), staff(name)')
+        .select('id,total_price,status,appointment_date')
         .gte('appointment_date', from.toISOString())
         .lte('appointment_date', to.toISOString())
         .order('appointment_date', { ascending: true })
+        .limit(5000)
       if (this.vat.basis === 'completed') q = q.eq('status', 'completed')
       else q = q.neq('status', 'cancelled')
       const [apptRes, expRes] = await Promise.all([

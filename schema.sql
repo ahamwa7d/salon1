@@ -113,6 +113,31 @@ create table if not exists public.sheets_log (
 );
 create index if not exists idx_sheets_log_created on public.sheets_log (created_at desc);
 
+-- Which external record a sync row belongs to. `kind` stays a readable label
+-- (booking / expense / test), while entity+record_id let the dashboard retry a
+-- single failed row without guessing.
+alter table public.sheets_log add column if not exists entity text;
+alter table public.sheets_log add column if not exists record_id text;
+create index if not exists idx_sheets_log_entity on public.sheets_log (entity, record_id);
+
+-- Organisational references to files that live outside the database:
+--   * Drive folders and files (logos, hero/about images, backups)
+--   * Google Sheets used as the durable bookings/expenses archive
+-- Only ids and HTTPS links are stored here — never file bytes or Base64 data.
+create table if not exists public.storage_refs (
+  id uuid primary key default gen_random_uuid(),
+  entity text not null,
+  entity_key text not null default '',
+  external_id text not null,
+  url text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint storage_refs_entity_key unique (entity, entity_key)
+);
+create index if not exists idx_storage_refs_external on public.storage_refs (external_id);
+alter table public.storage_refs enable row level security;
+
 -- Upgrade safety: if these tables were created earlier from a minimal schema,
 -- CREATE TABLE IF NOT EXISTS would leave them without the extra columns the
 -- app relies on. ADD COLUMN IF NOT EXISTS makes this script safe to re-run.
@@ -180,6 +205,17 @@ begin
   end if;
 end $$;
 alter table public.settings add column if not exists updated_at timestamptz not null default now();
+
+-- Images belong in Google Drive. Block Base64 data URIs from ever entering the
+-- organisational tables. NOT VALID keeps a legacy install usable until its rows
+-- are cleaned, while every new/updated row is checked immediately.
+alter table public.settings drop constraint if exists settings_no_base64_images;
+alter table public.settings add constraint settings_no_base64_images
+  check (setting_value is null or setting_value !~* 'data:image/') not valid;
+
+alter table public.services drop constraint if exists services_no_base64_images;
+alter table public.services add constraint services_no_base64_images
+  check (image_url is null or image_url !~* 'data:image/') not valid;
 
 create index if not exists idx_appointments_date on public.appointments (appointment_date);
 create index if not exists idx_appointments_status on public.appointments (status);
@@ -326,6 +362,7 @@ insert into public.settings (setting_key, setting_value) values
   ('evolution_api_key', ''),
   ('evolution_instance', ''),
   ('google_sheet_url', ''),
+  ('google_drive_folder_id', ''),
   -- White-label brand identity (all editable from Admin → Settings).
   ('logo_url', ''),
   ('salon_email', ''),
@@ -624,6 +661,9 @@ drop function if exists public.sync_appointment_sheet();
 drop function if exists public.admin_test_sheet();
 drop function if exists public.admin_sync_all_to_sheet();
 drop function if exists public.admin_sheet_log();
+drop function if exists public.admin_save_storage_ref(text, text, text, text, jsonb);
+drop function if exists public.admin_sheet_health();
+drop function if exists public.admin_retry_failed_sheet(integer);
 
 -- The duration was removed from services (name, price and picture only).
 alter table public.services drop column if exists duration;
@@ -1623,20 +1663,20 @@ begin
   v_url := btrim(coalesce(v_url, ''));
 
   if v_url = '' then
-    insert into public.sheets_log (appointment_id, kind, message)
-    values (p_appointment_id, p_kind, 'SKIPPED: Google Sheet URL is not set');
+    insert into public.sheets_log (appointment_id, kind, entity, record_id, message)
+    values (p_appointment_id, p_kind, 'appointment', p_appointment_id::text, 'SKIPPED: Google Sheet URL is not set');
     return null;
   end if;
   if v_url !~ '^https://' then
-    insert into public.sheets_log (appointment_id, kind, message)
-    values (p_appointment_id, p_kind, 'SKIPPED: invalid Google Sheet URL');
+    insert into public.sheets_log (appointment_id, kind, entity, record_id, message)
+    values (p_appointment_id, p_kind, 'appointment', p_appointment_id::text, 'SKIPPED: invalid Google Sheet URL');
     return null;
   end if;
 
   v_payload := public.sheet_row(p_appointment_id);
   if v_payload = '{}'::jsonb then
-    insert into public.sheets_log (appointment_id, kind, message)
-    values (p_appointment_id, p_kind, 'SKIPPED: appointment not found');
+    insert into public.sheets_log (appointment_id, kind, entity, record_id, message)
+    values (p_appointment_id, p_kind, 'appointment', p_appointment_id::text, 'SKIPPED: appointment not found');
     return null;
   end if;
 
@@ -1647,12 +1687,12 @@ begin
     timeout_milliseconds := 10000
   );
 
-  insert into public.sheets_log (appointment_id, kind, request_id)
-  values (p_appointment_id, p_kind, v_req);
+  insert into public.sheets_log (appointment_id, kind, entity, record_id, request_id)
+  values (p_appointment_id, p_kind, 'appointment', p_appointment_id::text, v_req);
   return v_req;
 exception when others then
-  insert into public.sheets_log (appointment_id, kind, message)
-  values (p_appointment_id, p_kind, 'ERROR: ' || sqlerrm);
+  insert into public.sheets_log (appointment_id, kind, entity, record_id, message)
+  values (p_appointment_id, p_kind, 'appointment', p_appointment_id::text, 'ERROR: ' || sqlerrm);
   return -1;
 end;
 $$;
@@ -1732,10 +1772,10 @@ begin
     timeout_milliseconds := 10000
   );
 
-  insert into public.sheets_log (kind, request_id) values ('test', v_req);
+  insert into public.sheets_log (kind, entity, request_id) values ('test', 'test', v_req);
   return v_req;
 exception when others then
-  insert into public.sheets_log (kind, message) values ('test', 'ERROR: ' || sqlerrm);
+  insert into public.sheets_log (kind, entity, message) values ('test', 'test', 'ERROR: ' || sqlerrm);
   return -1;
 end;
 $$;
@@ -1811,6 +1851,161 @@ $$;
 revoke all on function public.admin_sheet_log() from public;
 grant execute on function public.admin_sheet_log() to authenticated;
 
+-- Sync health for the dashboard: how many recent rows reached Apps Script,
+-- are still in flight, or failed. SKIPPED rows mean "sheet not configured", so
+-- they are intentionally not counted as failures.
+create or replace function public.admin_sheet_health()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, net
+as $$
+declare
+  v_result jsonb;
+begin
+  if not public.is_admin() then
+    raise exception 'not_authorized';
+  end if;
+
+  select jsonb_build_object(
+    'ok', count(*) filter (
+      where r.status_code between 200 and 299
+        and coalesce(l.message, '') !~ '^(ERROR|SKIPPED)'
+    ),
+    'failed', count(*) filter (
+      where r.status_code >= 400
+        or coalesce(l.message, '') ~ '^ERROR'
+    ),
+    'pending', count(*) filter (
+      where l.request_id is not null
+        and r.status_code is null
+        and coalesce(l.message, '') !~ '^ERROR'
+    ),
+    'last_success', max(l.created_at) filter (
+      where r.status_code between 200 and 299
+        and coalesce(l.message, '') !~ '^(ERROR|SKIPPED)'
+    )
+  )
+  into v_result
+  from (
+    -- One row per record: a later successful send supersedes an older failure.
+    select distinct on (coalesce(l.entity, ''), coalesce(l.record_id, l.appointment_id::text, l.id::text))
+      l.id, l.request_id, l.message, l.created_at
+    from public.sheets_log l
+    where l.created_at > now() - interval '30 days'
+    order by coalesce(l.entity, ''), coalesce(l.record_id, l.appointment_id::text, l.id::text),
+      l.created_at desc, l.id desc
+  ) l
+  left join net._http_response r on r.id = l.request_id;
+
+  return coalesce(v_result, '{}'::jsonb);
+end;
+$$;
+
+revoke all on function public.admin_sheet_health() from public;
+grant execute on function public.admin_sheet_health() to authenticated;
+
+-- Re-send the latest failed booking/expense row for each record. The Apps
+-- Script upsert makes this idempotent, so a retry never duplicates a row.
+create or replace function public.admin_retry_failed_sheet(p_limit integer default 50)
+returns integer
+language plpgsql
+security definer
+set search_path = public, net
+as $$
+declare
+  r record;
+  v_count integer := 0;
+  v_record text;
+begin
+  if not public.is_admin() then
+    raise exception 'not_authorized';
+  end if;
+
+  for r in
+    select latest.entity, latest.record_id
+    from (
+      select distinct on (l.entity, coalesce(l.record_id, l.appointment_id::text))
+        l.entity,
+        coalesce(l.record_id, l.appointment_id::text) as record_id,
+        l.request_id,
+        l.message,
+        l.created_at
+      from public.sheets_log l
+      where l.created_at > now() - interval '30 days'
+        and l.entity in ('appointment', 'expense')
+        and coalesce(l.record_id, l.appointment_id::text) is not null
+      order by l.entity, coalesce(l.record_id, l.appointment_id::text), l.created_at desc, l.id desc
+    ) latest
+    left join net._http_response resp on resp.id = latest.request_id
+    where resp.status_code >= 400
+      or coalesce(latest.message, '') ~ '^ERROR'
+    order by latest.created_at desc
+    limit greatest(1, coalesce(p_limit, 50))
+  loop
+    v_record := r.record_id;
+    if r.entity = 'expense' then
+      perform public.sheet_send_expense(v_record::uuid, 'retry');
+    else
+      perform public.sheet_send(v_record::uuid, 'retry');
+    end if;
+    v_count := v_count + 1;
+  end loop;
+
+  return v_count;
+end;
+$$;
+
+revoke all on function public.admin_retry_failed_sheet(integer) from public;
+grant execute on function public.admin_retry_failed_sheet(integer) to authenticated;
+
+-- Save an external file reference (Drive folder/file, backup Sheet). The
+-- database keeps the id and link only; image bytes and Base64 are rejected.
+create or replace function public.admin_save_storage_ref(
+  p_entity text,
+  p_key text default '',
+  p_external_id text default '',
+  p_url text default '',
+  p_metadata jsonb default '{}'::jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_entity text := lower(btrim(coalesce(p_entity, '')));
+  v_key text := btrim(coalesce(p_key, ''));
+  v_external text := btrim(coalesce(p_external_id, ''));
+  v_url text := btrim(coalesce(p_url, ''));
+  v_ref uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'not_authorized';
+  end if;
+  if v_entity = '' or v_external = '' then
+    raise exception 'invalid_storage_ref';
+  end if;
+  if v_external ~* '^data:' or v_url ~* '^data:' then
+    raise exception 'base64_not_allowed';
+  end if;
+
+  insert into public.storage_refs as s (entity, entity_key, external_id, url, metadata)
+  values (v_entity, v_key, v_external, nullif(v_url, ''), coalesce(p_metadata, '{}'::jsonb))
+  on conflict (entity, entity_key) do update
+    set external_id = excluded.external_id,
+        url = excluded.url,
+        metadata = excluded.metadata,
+        updated_at = now()
+  returning s.id into v_ref;
+
+  return v_ref;
+end;
+$$;
+
+revoke all on function public.admin_save_storage_ref(text, text, text, text, jsonb) from public;
+grant execute on function public.admin_save_storage_ref(text, text, text, text, jsonb) to authenticated;
+
 -- Explicit table privileges (Supabase normally creates these by default).
 -- RLS policies above still decide which rows are visible/writable.
 grant usage on schema public to anon, authenticated;
@@ -1828,6 +2023,7 @@ grant insert, update, delete on public.settings to authenticated;
 
 grant select on public.whatsapp_log to authenticated;
 revoke all on public.sheets_log from anon, authenticated;
+revoke all on public.storage_refs from anon, authenticated;
 revoke all on public.staff_sessions from anon, authenticated;
 revoke all on public.staff_login_attempts from anon, authenticated;
 revoke all on public.services from anon;
@@ -2081,20 +2277,20 @@ begin
   v_url := btrim(coalesce(v_url, ''));
 
   if v_url = '' then
-    insert into public.sheets_log (kind, message)
-    values (v_kind, 'SKIPPED: Google Sheet URL is not set');
+    insert into public.sheets_log (kind, entity, record_id, message)
+    values (v_kind, 'expense', p_expense_id::text, 'SKIPPED: Google Sheet URL is not set');
     return null;
   end if;
   if v_url !~ '^https://' then
-    insert into public.sheets_log (kind, message)
-    values (v_kind, 'SKIPPED: invalid Google Sheet URL');
+    insert into public.sheets_log (kind, entity, record_id, message)
+    values (v_kind, 'expense', p_expense_id::text, 'SKIPPED: invalid Google Sheet URL');
     return null;
   end if;
 
   v_payload := public.sheet_expense_row(p_expense_id);
   if v_payload = '{}'::jsonb then
-    insert into public.sheets_log (kind, message)
-    values (v_kind, 'SKIPPED: expense not found');
+    insert into public.sheets_log (kind, entity, record_id, message)
+    values (v_kind, 'expense', p_expense_id::text, 'SKIPPED: expense not found');
     return null;
   end if;
 
@@ -2105,10 +2301,12 @@ begin
     timeout_milliseconds := 10000
   );
 
-  insert into public.sheets_log (kind, request_id) values (v_kind, v_req);
+  insert into public.sheets_log (kind, entity, record_id, request_id)
+  values (v_kind, 'expense', p_expense_id::text, v_req);
   return v_req;
 exception when others then
-  insert into public.sheets_log (kind, message) values (v_kind, 'ERROR: ' || sqlerrm);
+  insert into public.sheets_log (kind, entity, record_id, message)
+  values (v_kind, 'expense', p_expense_id::text, 'ERROR: ' || sqlerrm);
   return -1;
 end;
 $$;
@@ -2135,7 +2333,8 @@ end;
 $$;
 
 create trigger trg_sync_expense_sheet
-after insert or update of title, amount, method, notes, staff_id, spent_at
+after insert or update of title, amount, method, notes, staff_id, spent_at,
+  vendor_name, vendor_vat_no, invoice_no, vat_amount
 on public.expenses
 for each row execute function public.sync_expense_sheet();
 

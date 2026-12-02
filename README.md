@@ -1,10 +1,11 @@
 # Salon POS — White-label Website, POS & Management
 
-A lightweight, bilingual (Arabic / English) beauty salon website with online booking, a full POS, staff commissions, expenses tracking, Google Sheets backup and Bahrain VAT reporting.
+A lightweight, bilingual (Arabic / English) beauty salon website with online booking, a full POS, staff commissions, expenses tracking, real-time Google Sheets archiving, Google Drive file storage and Bahrain VAT reporting.
 
 - **Frontend:** static SPA — HTML5, Tailwind CSS, Alpine.js, Chart.js, Cairo font
-- **Backend:** Supabase only (PostgreSQL + Row Level Security + Auth + database triggers)
-- **Server requirement:** none. Deploy the static files to GitHub Pages; all data operations go straight to Supabase.
+- **Records & files:** Google Sheets (bookings / expenses) and Google Drive (logos, images, backups) in the salon's own account
+- **Organisational backend:** Supabase only — PostgreSQL + Row Level Security + Auth + database triggers, plus light references to the external files ([storage architecture](docs/storage-architecture.md))
+- **Server requirement:** none. Deploy the static files to GitHub Pages; data operations go straight to Supabase and the salon's own Google account.
 - **Self-installer:** `install.html` + the n8n workflow create the client's repo, Supabase project, database and admin account from the client's own accounts.
 - **Currency:** Bahraini Dinar (BHD, 3 decimals)
 - **Timezone:** Asia/Bahrain (UTC+3) used for appointments, reports and grouping
@@ -36,7 +37,8 @@ A lightweight, bilingual (Arabic / English) beauty salon website with online boo
 - Appointment search, status filter, date filter, status change and delete
 - Settings for salon name, public contact details, VAT rate/registration number, admin WhatsApp,
   Evolution API and Google Sheets sync
-- Brand identity card (logo, hero/about images, taglines, about text), social links and SEO fields
+- Brand identity card (logo, hero/about images, taglines, about text), social links and SEO fields.
+  Images are uploaded to the manager's Google Drive; the database keeps only the file id and URL
 - Legal-page editor for privacy, terms and usage policies with live placeholders and safe HTML
 - Google Drive backup & restore in the manager's own account (see 5.1), including an optional
   automatic backup after every save
@@ -127,9 +129,13 @@ salon-pos/
 ├── js/
 │   ├── branding.js         # Shared loader for name, logo, contact, social, legal text
 │   ├── i18n.min.js         # Compiled (minified) English / Arabic strings
+│   ├── storage.min.js      # Compiled Sheets outbox + Drive upload helper
 │   └── app.min.js          # Compiled (minified) Alpine app logic
+├── docs/
+│   └── storage-architecture.md  # Roles of Supabase / Sheets / Drive and sync rules
 ├── src/                    # SOURCE — keep private, never upload
 │   ├── i18n.js             # All Arabic / English interface strings
+│   ├── storage.js          # Sheets record mapping, outbox, Drive upload
 │   └── app.js              # Alpine app state, Supabase RPC calls, charts, VAT
 ├── supabase/               # SOURCE — keep private, never upload
 │   ├── salon-licenses.sql  # Licence table for the seller's master project
@@ -148,15 +154,14 @@ salon-pos/
 └── robots.txt              # Keeps the POS out of search engines
 ```
 
-**Deploy only:** `index.html`, `admin.html`, `install.html`, `buy.html`, `privacy.html`, `terms.html`, `usage-policy.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `img/`, `.htaccess`, `robots.txt` and the per-install `config.js`. Never upload `src/`, `supabase/`, `setup/`, `clients/`, `schema.sql`, `salon-full-auto-installer.json`, `salon-order-notify.json`, `package.json`, `tailwind.config.js` or `node_modules/`.
-Never upload `src/`, `supabase/`, `setup/`, `clients/`, `package.json`, `tailwind.config.js` or `node_modules/`.
+**Deploy only:** `index.html`, `admin.html`, `install.html`, `buy.html`, `privacy.html`, `terms.html`, `usage-policy.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `img/`, `.htaccess`, `robots.txt` and the per-install `config.js`. Never upload `src/`, `supabase/`, `setup/`, `docs/`, `clients/`, `schema.sql`, `salon-full-auto-installer.json`, `salon-order-notify.json`, `package.json`, `tailwind.config.js` or `node_modules/`.
 The shipped JavaScript is minified, and `.htaccess` returns 404 for those source paths even if a
 copy is left behind.
 
 ### Rebuilding after editing the source
 ```bash
 npm install          # first time only
-npm run build        # rebuilds css/tailwind.css + js/app.min.js + js/i18n.min.js
+npm run build        # rebuilds css/tailwind.css + js/app.min.js + js/i18n.min.js + js/storage.min.js
 ```
 Delete `node_modules/` afterwards. `config.js` is never built or minified.
 
@@ -568,10 +573,20 @@ sent is logged with its reason (`SKIPPED: …`), so nothing fails silently.
 **Manual fallback:** after a successful booking the success card offers **Send invoice to client**
 (pre-filled official invoice) and **Notify admin** (short alert), both opening WhatsApp.
 
-### Google Sheets backup (bookings + expenses)
-Every booking, status change and expense can also be written to a Google Sheet in real time. The
-request is sent by PostgreSQL through `pg_net`, so no Google credentials ever reach the browser and
-there is no CORS problem. Bookings go to the `Bookings` tab and expenses to the `Expenses` tab.
+### Google Sheets archive (bookings + expenses)
+Every booking, status change and expense is written to the salon's own Google Sheet as the durable
+record archive. Bookings go to the `Bookings` tab and expenses to the `Expenses` tab. Two writers keep
+it reliable:
+
+- **Browser mirror (immediate):** after an admin booking or expense, `js/storage.min.js` posts the row
+  directly to the Apps Script Web App with `text/plain` (no CORS preflight). If the network fails, the
+  row waits in a local outbox and is retried on the next admin visit.
+- **Database trigger (durable):** `sync_appointment_sheet` / `sync_expense_sheet` send the same row
+  from PostgreSQL through `pg_net`, covering public and staff bookings even when the browser is closed.
+
+Apps Script upserts by `invoice_no` / expense `id`, so a retry or a double write can never duplicate a
+row. The dashboard shows sync health (sent / failed / pending) and a **Retry failed rows** button backed
+by `admin_sheet_health()` and `admin_retry_failed_sheet()`.
 
 1. Create a Google Sheet, then open **Extensions → Apps Script**.
 2. In **Admin → Settings → Google Sheets**, press **Copy Apps Script code** and paste it into the
@@ -582,14 +597,18 @@ there is no CORS problem. Bookings go to the `Bookings` tab and expenses to the 
 
 `admin_sync_all_to_sheet()` re-sends up to 1000 recent bookings and 1000 recent expenses if the sheet
 was connected late. The log shows `Sent`, `Sending`, `Failed` or `Not sent` (`SKIPPED: …` explains
-why, e.g. URL unset). Because the call originates in Supabase's cloud, the URL must be public HTTPS;
-`localhost` will not work.
+why, e.g. URL unset). Because the server-side call originates in Supabase's cloud, the URL must be
+public HTTPS; `localhost` will not work.
 
-### 5.1 Google Drive backup & restore (manager's own account)
+### 5.1 Google Drive files, backup & restore (manager's own account)
 
-Separate from the Apps Script mirror above, **Admin → Backup** copies the whole database to a Google
-Sheet in the manager's own Drive, and restores it on demand. No server, no service account and no
-Google secret is involved:
+**Admin → Settings → Brand images** uploads the logo, hero and about pictures to the manager's own
+Google Drive (folder `Salon Branding — <salon name>`, or the optional `google_drive_folder_id`). The
+database stores only the Drive file id and its HTTPS display URL — never the image bytes or a Base64
+string. `storage_refs` keeps the folder/file references for diagnostics.
+
+**Admin → Backup** copies the whole database to a Google Sheet in the manager's own Drive, and restores
+it on demand. No server, no service account and no Google secret is involved:
 
 1. The manager presses **Connect Google account for backup**. Google Identity Services opens a popup
    in the browser and returns a short-lived token for the
@@ -597,7 +616,8 @@ Google secret is involved:
    discarded on sign-out or reload.
 2. **Back up to Google Sheet now** creates (or updates) one spreadsheet named after the salon, with a
    separate tab per table: services, staff, appointments, expenses and settings. Each tab is cleared
-   and rewritten, so deleted rows disappear from the backup too.
+   and rewritten, so deleted rows disappear from the backup too. If a Drive folder id is configured,
+   the file is moved into that folder.
 3. **Automatic backup after saving** repeats the backup 15 seconds after a booking or admin edit while
    the Google session is still active. It never opens a popup in the background.
 4. **Restore from a Google Sheet link** reads the same link, shows the row counts per table, asks for
@@ -611,7 +631,10 @@ Privacy rules of the feature:
   written to the sheet, and the restore function rejects them even if the sheet is edited by hand.
 - Staff passwords must be reset after a restore to a brand-new database.
 - With `drive.file`, the app can only read files it created itself — the manager must use the same
-  Google account.
+  Google account. Brand images are explicitly made link-readable (`anyone` / reader) so the public
+  landing page can display them; backups and data sheets stay private.
+- Base64 image data is rejected by database constraints (`settings_no_base64_images`,
+  `services_no_base64_images`) and by `admin_save_storage_ref()`.
 - The sheet contains client names, phones, appointments and invoices: keep it private.
 
 Google Cloud setup (once for the seller):
@@ -714,11 +737,13 @@ npm run apply-schema   # asks for a sbp_ token, then offers the configured ref
 | `settings` | Key/value store: salon identity (name, logo, tagline, photos, about), contact details, social links, SEO, legal pages, VAT, WhatsApp, Evolution API, Google Sheet URL, staff access code hash |
 | `staff_sessions` | Short-lived staff tokens (12 hours), never exposed through the API |
 | `whatsapp_log` | Outbound message log for the admin diagnostics panel |
-| `sheets_log` | Google Sheets sync attempts and pg_net request ids |
+| `sheets_log` | Google Sheets sync attempts with `entity` / `record_id`, pg_net request ids and error text |
+| `storage_refs` | Organisational ids + HTTPS links for Drive folders/files and backup Sheets (no file bytes) |
 | `expenses` | Title, amount `numeric(10,3)`, method (`cash` / `benefitpay`), notes, `vendor_name`, `vendor_vat_no`, `invoice_no`, `vat_amount`, `staff_id`, `created_by`, `spent_at` |
 
 Admin-only RPCs used by the dashboard: `admin_test_whatsapp`, `admin_whatsapp_log`,
-`admin_test_sheet`, `admin_sync_all_to_sheet`, `admin_sheet_log`, `admin_set_staff_login`,
+`admin_test_sheet`, `admin_sync_all_to_sheet`, `admin_sheet_log`, `admin_sheet_health`,
+`admin_retry_failed_sheet`, `admin_save_storage_ref`, `admin_set_staff_login`,
 `admin_set_staff_code` and `admin_restore_backup(jsonb)`. The restore RPC is `SECURITY DEFINER`, checks
 `public.is_admin()`, upserts by primary key and never deletes rows that are missing from the payload.
 
@@ -728,8 +753,9 @@ The trigger `set_appointment_totals` always overwrites `total_price` and `commis
 current service price and staff rate, and forces new bookings to `pending`. This prevents a public
 client from submitting a fake price or a pre-completed booking. `public_booking` additionally
 validates the service/staff, normalizes the phone, applies the booking limits and returns only the
-new invoice number. The `sync_appointment_sheet` trigger queues the booking row, and
-`sync_expense_sheet` queues each expense to the `Expenses` tab.
+new invoice number. The `sync_appointment_sheet` trigger queues the booking row, `sync_expense_sheet`
+queues each expense to the `Expenses` tab, and the browser mirror in `js/storage.min.js` posts the
+same row immediately for admins. See [docs/storage-architecture.md](docs/storage-architecture.md).
 
 ---
 
@@ -744,7 +770,10 @@ new invoice number. The `sync_appointment_sheet` trigger queues the booking row,
 | Booking says the database is outdated | Run the latest `schema.sql` — `public_booking` and `public_info` must exist |
 | Landing page shows no services | Run `schema.sql`, add active services and staff, then reload; pictures fall back to `img/services/nails.jpg` |
 | Google Sheet says “Not sent” | Set the Apps Script `/exec` URL in Settings, save, then use **Send test row** |
-| Google Sheet shows **Failed** | Re-deploy the Apps Script as a Web App with access **Anyone** and copy the new `/exec` URL |
+| Google Sheet shows **Failed** | Re-deploy the Apps Script as a Web App with access **Anyone** and copy the new `/exec` URL, then press **Retry failed rows** |
+| Booking saved but “Sheets sync is delayed” | The record is safe in Supabase and in the local outbox; open Admin → Settings, confirm the `/exec` URL, then press **Retry failed rows** |
+| Image upload says “Connect Google Drive first” | Add `GOOGLE_CLIENT_ID` to `config.js`, connect Google in Admin → Backup, then upload again |
+| Logo is broken on the public page | Re-upload it after connecting Drive; the file must be link-readable (`anyone` / reader). Base64 is intentionally blocked |
 | `column ... does not exist` while running SQL | An older table already exists. Re-run the latest `schema.sql` — it adds missing `is_active`, `created_at`, `phone`, `notes` and `updated_at` columns automatically. If that still fails, drop the four tables and re-run the schema (see README). |
 | WhatsApp alert not received | Check the four Evolution settings and the instance connection state. In the SQL Editor run `select * from net._http_response order by created desc limit 10;` to inspect pg_net delivery errors. |
 | Reports show no data | Only **completed** services count; change the appointment status or the VAT basis |

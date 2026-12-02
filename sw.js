@@ -9,7 +9,7 @@
  */
 'use strict'
 
-const CACHE = 'salon-shell-v4'
+const CACHE = 'salon-shell-v5'
 const CDN = 'https://cdn.jsdelivr.net'
 const SHELL = [
   './index.html',
@@ -17,6 +17,7 @@ const SHELL = [
   './css/tailwind.css',
   './js/app.min.js',
   './js/i18n.min.js',
+  './js/storage.min.js',
   './js/branding.js',
   './img/icon-192.png',
   './img/icon-512.png',
