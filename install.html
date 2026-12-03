@@ -421,7 +421,7 @@
             <label for="admin_email">البريد الإلكتروني للمديرة</label>
             <input id="admin_email" type="email" dir="ltr" autocomplete="email" spellcheck="false"
                    placeholder="owner@example.com" />
-            <span class="hint">يُستخدم لتسجيل الدخول إلى لوحة الإدارة.</span>
+            <span class="hint">لدخول لوحة الإدارة فقط — وليس حساب GitHub أو Supabase أو Google.</span>
           </div>
           <div class="field">
             <label for="admin_password">كلمة مرور لوحة الإدارة</label>
@@ -466,9 +466,14 @@
         <span class="step-num" aria-hidden="true">2</span>
         <div>
           <h2 class="step-title" id="step2-title">ربط الحسابات بضغطة زر</h2>
-          <p class="step-sub">تفويض آمن عبر OAuth 2.0 — لا نرى كلمة مروركِ ولا نحتفظ بها.</p>
+          <p class="step-sub">تفويض لمرة واحدة عبر OAuth 2.0 — لا نطلب كلمة مرور GitHub أو Supabase أو Google، ولا ننشئ حسابات نيابةً عنكِ.</p>
         </div>
         <span class="step-state" id="step2-state">0 / 3 مرتبط</span>
+      </div>
+
+      <div class="notice info" style="margin-bottom:12px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span>هذه البطاقات <b>لتفويض حسابات موجودة</b> وليست لإنشاء الحسابات. لا تسمح خدمات GitHub/Supabase/Google بإنشاء حساب تلقائياً بمجرد البريد؛ الموافقة مرة واحدة مطلوبة. بعدها يُنشئ n8n المستودع والمشروع والجدول تلقائياً.</span>
       </div>
 
       <a class="oauth" id="github-btn" href="#" role="button">
@@ -507,11 +512,11 @@
       <div class="help-links">
         <a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-          ليس لديكِ حساب؟ أنشئي حساب GitHub مجاني من هنا
+          ليس لديكِ حساب GitHub؟ أنشئيه مجاناً ثم عودي واضغطي البطاقة 1
         </a>
         <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener noreferrer">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-          أنشئي حساب Supabase مجاني من هنا
+          ليس لديكِ حساب Supabase؟ أنشئيه مجاناً ثم عودي واضغطي البطاقة 2
         </a>
       </div>
 
