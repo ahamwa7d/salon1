@@ -295,6 +295,16 @@
   const GITHUB_CLIENT_ID = "Ov23lilAW97tLXvvMobS";
   const SUPABASE_CLIENT_ID = "d6f7013e-b762-42f7-b6ef-70dca80deaa1";
   const N8N_WEBHOOK_URL = "https://n8n.awj-bh.cloud/webhook/salon-auto-install";
+
+  // Public Google OAuth client (the same value written into config.js).
+  // The manager authorises it once; the app never sees a Google password.
+  const GOOGLE_CLIENT_ID = "890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com";
+
+  // The Google account that owns the shared relay (relay/README.md).
+  // Only the address is public: it is used to share each new Sheet (writer)
+  // with the relay. The relay URL and master key live in n8n Config Variables
+  // and are never shipped in this public page.
+  const GOOGLE_RELAY_EMAIL = "REPLACE_WITH_RELAY_ACCOUNT_EMAIL";
 </script>
 
 <div class="shell">
@@ -458,7 +468,7 @@
           <h2 class="step-title" id="step2-title">ربط الحسابات بضغطة زر</h2>
           <p class="step-sub">تفويض آمن عبر OAuth 2.0 — لا نرى كلمة مروركِ ولا نحتفظ بها.</p>
         </div>
-        <span class="step-state" id="step2-state">0 / 2 مرتبط</span>
+        <span class="step-state" id="step2-state">0 / 3 مرتبط</span>
       </div>
 
       <a class="oauth" id="github-btn" href="#" role="button">
@@ -481,6 +491,17 @@
           <small>ينشئ مشروعًا مستقلًا على حسابكِ ويطبّق مخطط النظام كاملًا.</small>
         </span>
         <span class="oauth-status" id="supabase-status">غير مرتبط</span>
+      </a>
+
+      <a class="oauth" id="google-btn" href="#" role="button">
+        <span class="oauth-icon" aria-hidden="true" style="background:#eef6ff;color:#1a73e8">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 1-3.4 1a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z" opacity=".8"/><path d="M6.5 14a6 6 0 0 1 0-3.9V7.5H3.2a10 10 0 0 0 0 9z" opacity=".6"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.2 7.5l3.3 2.6A5.9 5.9 0 0 1 12 6z" opacity=".9"/></svg>
+        </span>
+        <span class="oauth-body">
+          <strong>3. ربط Google وإنشاء الجدول والمجلد</strong>
+          <small>ينشئ Google Sheet للحجوزات والمصروفات ومجلد Drive للصور على حسابكِ — بضغطة Allow واحدة.</small>
+        </span>
+        <span class="oauth-status" id="google-status">غير مرتبط</span>
       </a>
 
       <div class="help-links">
@@ -516,6 +537,7 @@
         <div class="summary-row"><span>الدومين المخصص</span><b id="sum-domain">—</b></div>
         <div class="summary-row"><span>البريد الإلكتروني</span><b id="sum-email">—</b></div>
         <div class="summary-row"><span>GitHub / Supabase</span><span class="pill" id="sum-oauth">غير مرتبط</span></div>
+        <div class="summary-row"><span>Google Sheet</span><span class="pill" id="sum-google">غير مرتبط</span></div>
       </div>
 
       <button type="button" class="btn btn-primary" id="launch" disabled>
@@ -583,6 +605,36 @@
         </div>
       </div>
 
+      <div class="link-box">
+        <div class="label">Google Sheet — سجل الحجوزات والمصروفات</div>
+        <div class="value" id="res-sheet-url">—</div>
+        <div class="actions">
+          <button type="button" class="btn btn-soft btn-sm" data-copy="res-sheet-url">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            نسخ الرابط
+          </button>
+          <a class="btn btn-ghost btn-sm" id="res-sheet-open" href="#" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+            فتح الجدول
+          </a>
+        </div>
+      </div>
+
+      <div class="link-box">
+        <div class="label">Google Drive — مجلد الصور والملفات</div>
+        <div class="value" id="res-folder-url">—</div>
+        <div class="actions">
+          <button type="button" class="btn btn-soft btn-sm" data-copy="res-folder-url">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            نسخ الرابط
+          </button>
+          <a class="btn btn-ghost btn-sm" id="res-folder-open" href="#" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+            فتح المجلد
+          </a>
+        </div>
+      </div>
+
       <div class="link-box" id="res-domain-box" hidden>
         <div class="label">الدومين المخصص — إعدادات DNS</div>
         <div class="value" id="res-domain">—</div>
@@ -646,6 +698,7 @@
   </div>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 (function () {
   'use strict'
@@ -658,7 +711,11 @@
   var state = {
     license_key: '', salon_slug: '', custom_domain: '', admin_email: '', admin_password: '',
     whatsapp_cc: '+973', whatsapp: '',
-    github_code: '', supabase_code: ''
+    github_code: '', supabase_code: '',
+    // Google Sheet + Drive created by the manager with one consent click.
+    google_sheet_id: '', google_drive_folder_id: '',
+    google_sheet_link: '', google_folder_link: '',
+    google_account_email: '', google_relay_email: ''
   }
 
   // ---------- storage ----------
@@ -757,8 +814,13 @@
       digits(state.whatsapp).length >= 7
   }
 
-  function bothLinked() { return Boolean(state.github_code && state.supabase_code) }
-  function readyToLaunch() { return formComplete() && bothLinked() }
+  function googleReady() {
+    return Boolean(state.google_sheet_id && state.google_drive_folder_id)
+  }
+  function linkedCount() {
+    return (state.github_code ? 1 : 0) + (state.supabase_code ? 1 : 0) + (googleReady() ? 1 : 0)
+  }
+  function readyToLaunch() { return formComplete() && linkedCount() === 3 }
 
   // ---------- rendering ----------
   function render() {
@@ -807,10 +869,13 @@
     var sb = $('supabase-status')
     sb.textContent = state.supabase_code ? 'تم الربط ✓' : 'غير مرتبط'
     sb.className = 'oauth-status' + (state.supabase_code ? ' done' : '')
-    var linked = (state.github_code ? 1 : 0) + (state.supabase_code ? 1 : 0)
+    var gb = $('google-status')
+    gb.textContent = googleReady() ? 'تم الربط ✓' : 'غير مرتبط'
+    gb.className = 'oauth-status' + (googleReady() ? ' done' : '')
+    var linked = linkedCount()
     var s2 = $('step2-state')
-    s2.textContent = linked + ' / 2 مرتبط'
-    s2.className = 'step-state' + (linked === 2 ? ' done' : '')
+    s2.textContent = linked + ' / 3 مرتبط'
+    s2.className = 'step-state' + (linked === 3 ? ' done' : '')
 
     // summary
     $('sum-license').textContent = state.license_key || '—'
@@ -819,15 +884,18 @@
     $('sum-domain').textContent = state.custom_domain || '—'
     $('sum-email').textContent = state.admin_email || '—'
     var so = $('sum-oauth')
-    so.textContent = linked === 2 ? 'مرتبط بالكامل ✓' : linked + ' / 2'
-    so.className = 'pill' + (linked === 2 ? ' ok' : '')
+    so.textContent = (state.github_code && state.supabase_code) ? 'مرتبط بالكامل ✓' : 'ناقص'
+    so.className = 'pill' + (state.github_code && state.supabase_code ? ' ok' : '')
+    var sg = $('sum-google')
+    sg.textContent = googleReady() ? 'جاهز ✓' : 'غير مرتبط'
+    sg.className = 'pill' + (googleReady() ? ' ok' : '')
 
     // launch
     var launch = $('launch')
     launch.disabled = !readyToLaunch()
     $('launch-hint').textContent = readyToLaunch()
       ? 'كل شيء جاهز — اضغطي الزر لبدء التثبيت.'
-      : (!formComplete() ? 'أكملي بيانات الصالون أولًا.' : 'اربطي حسابي GitHub و Supabase لتفعيل الزر.')
+      : (!formComplete() ? 'أكملي بيانات الصالون أولًا.' : 'اربطي حسابات GitHub و Supabase و Google لتفعيل الزر.')
     $('launch-hint').className = 'launch-hint' + (readyToLaunch() ? ' ready' : '')
   }
 
@@ -841,6 +909,227 @@
   function supabaseAuthUrl() {
     return 'https://api.supabase.com/v1/oauth/authorize?client_id=' + encodeURIComponent(SUPABASE_CLIENT_ID) +
       '&response_type=code&redirect_uri=' + encodeURIComponent(redirectUri()) + '&state=supabase'
+  }
+
+  // ---------- Google: one consent, then Sheet + Drive are created ----------
+  var BOOKING_HEADERS = [
+    'Invoice', 'Created', 'Appointment', 'Client', 'Phone',
+    'Service (AR)', 'Service (EN)', 'Staff', 'Subtotal BHD',
+    'VAT BHD', 'Total BHD', 'VAT No.', 'Status', 'Reference', 'Notes'
+  ]
+  var EXPENSE_HEADERS = [
+    'ID', 'Created', 'Expense date', 'Title', 'Amount BHD',
+    'Method', 'Staff', 'Added by', 'Notes', 'Supplier',
+    'Supplier VAT No.', 'Supplier Invoice No.', 'Net BHD', 'VAT BHD'
+  ]
+  var TEST_HEADERS = ['Checked at', 'Result', 'Message']
+  var GOOGLE_DRIVE_SCOPE = 'openid email https://www.googleapis.com/auth/drive.file'
+  var googleTokenClient = null
+  var googleTokenPending = null
+  var googleBusy = false
+
+  function relayEmailConfigured() {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(GOOGLE_RELAY_EMAIL) &&
+      GOOGLE_RELAY_EMAIL.indexOf('REPLACE_') !== 0
+  }
+
+  function googleConfigured() {
+    return GOOGLE_CLIENT_ID.indexOf('YOUR_') !== 0 && relayEmailConfigured()
+  }
+
+  function waitForGoogleIdentity(timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var started = Date.now()
+      var tick = function () {
+        var api = window.google && window.google.accounts && window.google.accounts.oauth2
+        if (api) { resolve(api); return }
+        if (Date.now() - started > (timeoutMs || 10000)) { reject(new Error('gis_unavailable')); return }
+        setTimeout(tick, 200)
+      }
+      tick()
+    })
+  }
+
+  function requestGoogleToken() {
+    return new Promise(function (resolve, reject) {
+      waitForGoogleIdentity(10000).then(function (oauth2) {
+        if (!googleTokenClient) {
+          googleTokenClient = oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: GOOGLE_DRIVE_SCOPE,
+            login_hint: state.admin_email || '',
+            callback: function (resp) {
+              var pending = googleTokenPending
+              googleTokenPending = null
+              if (!pending) return
+              if (resp && resp.access_token) pending.resolve(resp.access_token)
+              else pending.reject(new Error((resp && (resp.error || resp.error_description)) || 'no_token'))
+            }
+          })
+        }
+        googleTokenPending = { resolve: resolve, reject: reject }
+        googleTokenClient.requestAccessToken({ prompt: '' })
+      }).catch(reject)
+    })
+  }
+
+  function googleApi(url, options, token) {
+    var opts = options || {}
+    var headers = Object.assign({}, opts.headers || {}, { Authorization: 'Bearer ' + token })
+    return fetch(url, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null
+        try { data = text ? JSON.parse(text) : null } catch (_e) { data = null }
+        if (!res.ok) {
+          var err = new Error(res.status === 401 ? 'auth' : 'google_' + res.status)
+          err.status = res.status
+          err.detail = data || text
+          throw err
+        }
+        return data
+      })
+    })
+  }
+
+  function displaySalonName() {
+    var words = String(state.salon_slug || '').split('-').filter(Boolean)
+    return words.map(function (word) { return word.charAt(0).toUpperCase() + word.slice(1) }).join(' ') || 'Salon'
+  }
+
+  function googleErrorText(error) {
+    var code = String((error && error.message) || error || '')
+    if (code.indexOf('relay_not_configured') === 0 || code === 'relay_error' || code.indexOf('relay_http_') === 0) {
+      return 'خدمة مزامنة Google غير مهيأة بعد. تواصلي مع مزوّد الخدمة لتشغيل Relay.'
+    }
+    if (code === 'gis_unavailable') return 'تعذّر تحميل خدمة Google. تحققي من الاتصال ثم حاولي مرة أخرى.'
+    if (code === 'access_denied' || code === 'popup_closed' || code === 'popup_failed_to_open') {
+      return 'لم تكتمل الموافقة على Google. اضغطي الزر مرة أخرى ثم Allow.'
+    }
+    if (code === 'origin_mismatch') return 'هذا الدومين غير مصرّح به في Google Cloud. تواصلي مع مزوّد الخدمة.'
+    if (code === 'auth' || code === 'google_401') return 'انتهت صلاحية جلسة Google. اضغطي الزر مرة أخرى.'
+    if (code === 'google_403') return 'حساب Google لا يملك صلاحية إنشاء الملفات. تأكدي من تفعيل Drive API.'
+    return 'تعذّر إنشاء Google Sheet أو مجلد Drive. حاولي مرة أخرى.'
+  }
+
+  function connectGoogle() {
+    if (googleBusy) return
+    hideError()
+    if (!googleConfigured()) {
+      showError(googleErrorText(new Error('relay_not_configured')))
+      return
+    }
+    if (!validEmail(state.admin_email)) {
+      showError('أدخلي البريد الإلكتروني للمديرة أولاً، ثم اربطي Google.')
+      return
+    }
+
+    googleBusy = true
+    var status = $('google-status')
+    status.textContent = 'جارٍ الربط…'
+    status.className = 'oauth-status'
+
+    requestGoogleToken()
+      .then(function (token) {
+        return createGoogleWorkspace(token, GOOGLE_RELAY_EMAIL.trim())
+      })
+      .then(function () {
+        flash('تم ربط Google وإنشاء الجدول والمجلد بنجاح.')
+      })
+      .catch(function (error) {
+        if (error && error.detail) {
+          try { console.warn('Google provisioning failed', error.status, error.detail) } catch (_e) { /* ignore */ }
+        }
+        showError(googleErrorText(error))
+      })
+      .then(function () {
+        googleBusy = false
+        render()
+      })
+  }
+
+  function createGoogleWorkspace(token, relayEmail) {
+    var name = displaySalonName()
+    var sheetId = ''
+    var folderId = ''
+    var sheetLink = ''
+    var folderLink = ''
+    var accountEmail = state.admin_email
+
+    return googleApi('https://www.googleapis.com/oauth2/v3/userinfo', { method: 'GET' }, token)
+      .then(function (me) {
+        if (me && me.email) accountEmail = me.email
+      }, function () { /* userinfo is optional */ })
+      .then(function () {
+        return googleApi('https://sheets.googleapis.com/v4/spreadsheets?fields=spreadsheetId,spreadsheetUrl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            properties: { title: 'Salon — ' + name, locale: 'ar' },
+            sheets: [
+              { properties: { title: 'Bookings' } },
+              { properties: { title: 'Expenses' } },
+              { properties: { title: 'Connection test' } }
+            ]
+          })
+        }, token)
+      })
+      .then(function (created) {
+        sheetId = String((created && created.spreadsheetId) || '').trim()
+        sheetLink = String((created && created.spreadsheetUrl) || '').trim() ||
+          (sheetId ? 'https://docs.google.com/spreadsheets/d/' + sheetId + '/edit' : '')
+        if (!sheetId) throw new Error('sheet_create')
+        return googleApi('https://www.googleapis.com/drive/v3/files?fields=id,webViewLink', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Salon Branding — ' + name, mimeType: 'application/vnd.google-apps.folder' })
+        }, token)
+      })
+      .then(function (folder) {
+        folderId = String((folder && folder.id) || '').trim()
+        folderLink = String((folder && folder.webViewLink) || '').trim() ||
+          (folderId ? 'https://drive.google.com/drive/folders/' + folderId : '')
+        if (!folderId) throw new Error('folder_create')
+        // Headers make the sheet readable before the first real record.
+        return googleApi('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId) + '/values:batchUpdate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            valueInputOption: 'RAW',
+            data: [
+              { range: "'Bookings'!A1", values: [BOOKING_HEADERS] },
+              { range: "'Expenses'!A1", values: [EXPENSE_HEADERS] },
+              { range: "'Connection test'!A1", values: [TEST_HEADERS] }
+            ]
+          })
+        }, token).catch(function () { /* optional */ })
+      })
+      .then(function () {
+        return googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId) +
+          '/permissions?sendNotificationEmail=false&fields=id', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'writer', type: 'user', emailAddress: relayEmail })
+        }, token)
+      })
+      .then(function () {
+        state.google_sheet_id = sheetId
+        state.google_drive_folder_id = folderId
+        state.google_sheet_link = sheetLink
+        state.google_folder_link = folderLink
+        state.google_account_email = accountEmail
+        state.google_relay_email = relayEmail
+        saveState()
+      })
+      .catch(function (error) {
+        // Never leave an orphan half-created file behind when sharing fails.
+        if (sheetId) googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId), { method: 'DELETE' }, token).catch(function () {})
+        if (folderId) googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(folderId), { method: 'DELETE' }, token).catch(function () {})
+        throw error
+      })
   }
 
   // ---------- OAuth return ----------
@@ -939,7 +1228,13 @@
       whatsapp: whatsappFull(),
       github_code: state.github_code,
       supabase_code: state.supabase_code,
-      redirect_uri: redirectUri()
+      redirect_uri: redirectUri(),
+      google_sheet_id: state.google_sheet_id,
+      google_drive_folder_id: state.google_drive_folder_id,
+      google_sheet_link: state.google_sheet_link,
+      google_folder_link: state.google_folder_link,
+      google_account_email: state.google_account_email,
+      google_relay_email: state.google_relay_email
     }
 
     var stop = startOverlay()
@@ -1000,6 +1295,13 @@
     $('res-go-admin').href = admin || '#'
     $('res-email').textContent = state.admin_email
     $('res-password').textContent = state.admin_password
+
+    var sheetLink = data.google_sheet_link || state.google_sheet_link || ''
+    var folderLink = data.google_folder_link || state.google_folder_link || ''
+    $('res-sheet-url').textContent = sheetLink || '—'
+    $('res-sheet-open').href = sheetLink || '#'
+    $('res-folder-url').textContent = folderLink || '—'
+    $('res-folder-open').href = folderLink || '#'
 
     // Custom domain: show the exact DNS target returned by the installer.
     var domain = data.custom_domain || state.custom_domain || ''
@@ -1126,6 +1428,11 @@
     if (!requireIntegration()) return
     saveState()
     location.href = supabaseAuthUrl()
+  })
+
+  $('google-btn').addEventListener('click', function (event) {
+    event.preventDefault()
+    connectGoogle()
   })
 
   $('launch').addEventListener('click', launch)

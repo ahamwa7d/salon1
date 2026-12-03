@@ -362,7 +362,10 @@ insert into public.settings (setting_key, setting_value) values
   ('evolution_api_key', ''),
   ('evolution_instance', ''),
   ('google_sheet_url', ''),
+  ('google_sheet_id', ''),
   ('google_drive_folder_id', ''),
+  ('google_account_email', ''),
+  ('google_relay_email', ''),
   -- White-label brand identity (all editable from Admin → Settings).
   ('logo_url', ''),
   ('salon_email', ''),

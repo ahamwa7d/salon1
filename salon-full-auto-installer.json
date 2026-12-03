@@ -107,6 +107,14 @@
               "name": "google_client_id",
               "value": "890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com",
               "type": "string"
+            },
+            {
+              "name": "google_relay_url",
+              "value": "YOUR_GOOGLE_RELAY_EXEC_URL"
+            },
+            {
+              "name": "google_relay_key",
+              "value": "YOUR_GOOGLE_RELAY_KEY"
             }
           ]
         },
@@ -667,7 +675,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $items('8. Get Project API Keys').map((item) => item.json);\nconst list = Array.isArray(raw[0]) ? raw[0] : raw;\nconst findKey = (name) => {\n  const row = list.find((k) => k && k.name === name);\n  return row ? (row.api_key || row.apiKey || '') : '';\n};\nconst anonKey = findKey('anon') || findKey('publishable');\nconst serviceRoleKey = findKey('service_role') || findKey('secret');\nconst projectRef = $('6. Create Supabase Project').item.json.id;\nconst slug = $('Webhook Trigger').item.json.body.salon_slug;\nconst ghUser = $('2. Get GitHub Username').item.json.login;\nconst displayName = slug.split('-').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');\nconst siteUrl = `https://${ghUser}.github.io/${slug}/`;\nconst adminUrl = `${siteUrl}admin.html`;\nconst supabaseUrl = `https://${projectRef}.supabase.co`;\nconst googleClientId = String($('Config Variables').item.json.google_client_id || '').trim();\nconst configContent = `window.APP_CONFIG = {\\n  SUPABASE_URL: \"${supabaseUrl}\",\\n  SUPABASE_ANON_KEY: \"${anonKey}\",\\n  SALON_NAME: \"${displayName}\",\\n  GOOGLE_CLIENT_ID: \"${googleClientId}\"\\n};\\n`;\nlet rawPhone = String($('Webhook Trigger').item.json.body.whatsapp || '').replace(/\\D/g, '');\nif (rawPhone.length === 8) rawPhone = '973' + rawPhone;\nif (!anonKey) {\n  throw new Error('The new Supabase project did not return an anon/publishable key');\n}\nreturn [{ json: { base64Config: Buffer.from(configContent).toString('base64'), projectRef, supabaseUrl, anonKey, serviceRoleKey, siteUrl, adminUrl, displayName, cleanPhone: rawPhone, googleClientId } }];"
+        "jsCode": "const raw = $items('8. Get Project API Keys').map((item) => item.json);\nconst list = Array.isArray(raw[0]) ? raw[0] : raw;\nconst findKey = (name) => {\n  const row = list.find((k) => k && k.name === name);\n  return row ? (row.api_key || row.apiKey || '') : '';\n};\nconst anonKey = findKey('anon') || findKey('publishable');\nconst serviceRoleKey = findKey('service_role') || findKey('secret');\nconst projectRef = $('6. Create Supabase Project').item.json.id;\nconst slug = $('Webhook Trigger').item.json.body.salon_slug;\nconst ghUser = $('2. Get GitHub Username').item.json.login;\nconst displayName = slug.split('-').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');\nconst siteUrl = `https://${ghUser}.github.io/${slug}/`;\nconst adminUrl = `${siteUrl}admin.html`;\nconst supabaseUrl = `https://${projectRef}.supabase.co`;\nconst googleClientId = String($('Config Variables').item.json.google_client_id || '').trim();\nconst configContent = `window.APP_CONFIG = {\\n  SUPABASE_URL: \"${supabaseUrl}\",\\n  SUPABASE_ANON_KEY: \"${anonKey}\",\\n  SALON_NAME: \"${displayName}\",\\n  GOOGLE_CLIENT_ID: \"${googleClientId}\"\\n};\\n`;\nlet rawPhone = String($('Webhook Trigger').item.json.body.whatsapp || '').replace(/\\D/g, '');\nif (rawPhone.length === 8) rawPhone = '973' + rawPhone;\nif (!anonKey) {\n  throw new Error('The new Supabase project did not return an anon/publishable key');\n}\nconst body = $('Webhook Trigger').item.json.body || {};\nconst googleSheetId = String(body.google_sheet_id || '').trim();\nconst googleDriveFolderId = String(body.google_drive_folder_id || '').trim();\nconst googleRelayUrl = String($('Config Variables').item.json.google_relay_url || '').trim();\nconst googleRelayKey = String($('Config Variables').item.json.google_relay_key || '').trim();\nconst googleSheetUrl = (googleSheetId && /^https:\\/\\/script\\.google\\.com\\/macros\\/s\\/[^/]+\\/exec$/i.test(googleRelayUrl) && googleRelayKey)\n  ? googleRelayUrl + '?sheet=' + encodeURIComponent(googleSheetId) + '&key=' + encodeURIComponent(googleRelayKey)\n  : '';\nif (googleSheetId && !googleSheetUrl) {\n  throw new Error('Google relay is not configured in Config Variables (google_relay_url / google_relay_key)');\n}\nconst googleSheetLink = String(body.google_sheet_link || '').trim();\nconst googleFolderLink = String(body.google_folder_link || '').trim();\nconst googleAccountEmail = String(body.google_account_email || '').trim();\nconst googleRelayEmail = String(body.google_relay_email || '').trim();\nreturn [{ json: { base64Config: Buffer.from(configContent).toString('base64'), projectRef, supabaseUrl, anonKey, serviceRoleKey, siteUrl, adminUrl, displayName, cleanPhone: rawPhone, googleClientId, googleSheetId, googleDriveFolderId, googleSheetUrl, googleSheetLink, googleFolderLink, googleAccountEmail, googleRelayEmail } }];"
       },
       "id": "prepare-all",
       "name": "12. Prepare Config & Keys",
@@ -676,6 +684,91 @@
       "position": [
         3640,
         220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('12. Prepare Config & Keys').item.json;\nconst rows = [];\nconst add = (key, value) => { const v = String(value || '').trim(); if (v) rows.push({ setting_key: key, setting_value: v }); };\nadd('google_sheet_url', p.googleSheetUrl);\nadd('google_drive_folder_id', p.googleDriveFolderId);\nadd('google_sheet_id', p.googleSheetId);\nadd('google_account_email', p.googleAccountEmail);\nadd('google_relay_email', p.googleRelayEmail);\nreturn [{ json: { rows, hasRows: rows.length > 0, supabaseUrl: p.supabaseUrl, serviceRoleKey: p.serviceRoleKey } }];"
+      },
+      "id": "google-settings-prepare",
+      "name": "12b. Prepare Google Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "google-settings-exist",
+              "leftValue": "={{ $json.hasRows }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "google-settings-if",
+      "name": "Has Google Settings?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3760,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.supabaseUrl + '/rest/v1/settings?on_conflict=setting_key' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $json.serviceRoleKey }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.serviceRoleKey }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rows) }}",
+        "options": {}
+      },
+      "id": "google-settings-save",
+      "name": "12c. Save Google Settings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3880,
+        420
       ]
     },
     {
@@ -923,7 +1016,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ success: true, site_url: $('12. Prepare Config & Keys').item.json.siteUrl, admin_url: $('12. Prepare Config & Keys').item.json.adminUrl, supabase_url: $('12. Prepare Config & Keys').item.json.supabaseUrl, salon_name: $('12. Prepare Config & Keys').item.json.displayName, github_username: $('2. Get GitHub Username').item.json.login, custom_domain: String($('Webhook Trigger').item.json.body.custom_domain || '').trim().toLowerCase(), custom_domain_url: (String($('Webhook Trigger').item.json.body.custom_domain || '').trim() ? 'https://' + String($('Webhook Trigger').item.json.body.custom_domain).trim().toLowerCase() + '/' : ''), cname_target: $('2. Get GitHub Username').item.json.login + '.github.io' }) }}"
+        "responseBody": "={{ JSON.stringify({ success: true, site_url: $('12. Prepare Config & Keys').item.json.siteUrl, admin_url: $('12. Prepare Config & Keys').item.json.adminUrl, supabase_url: $('12. Prepare Config & Keys').item.json.supabaseUrl, salon_name: $('12. Prepare Config & Keys').item.json.displayName, github_username: $('2. Get GitHub Username').item.json.login, custom_domain: String($('Webhook Trigger').item.json.body.custom_domain || '').trim().toLowerCase(), custom_domain_url: (String($('Webhook Trigger').item.json.body.custom_domain || '').trim() ? 'https://' + String($('Webhook Trigger').item.json.body.custom_domain).trim().toLowerCase() + '/' : ''), cname_target: $('2. Get GitHub Username').item.json.login + '.github.io', google_sheet_link: $('12. Prepare Config & Keys').item.json.googleSheetLink, google_folder_link: $('12. Prepare Config & Keys').item.json.googleFolderLink, google_connected: Boolean($('Webhook Trigger').item.json.body.google_sheet_id) }) }}"
       },
       "id": "respond-success",
       "name": "19. Respond with Live URLs",
@@ -1215,7 +1308,7 @@
       "main": [
         [
           {
-            "node": "13. Create Admin User in Auth",
+            "node": "12b. Prepare Google Settings",
             "type": "main",
             "index": 0
           }
@@ -1395,6 +1488,46 @@
         [
           {
             "node": "16. Check WhatsApp Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12b. Prepare Google Settings": {
+      "main": [
+        [
+          {
+            "node": "Has Google Settings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Google Settings?": {
+      "main": [
+        [
+          {
+            "node": "12c. Save Google Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "13. Create Admin User in Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12c. Save Google Settings": {
+      "main": [
+        [
+          {
+            "node": "13. Create Admin User in Auth",
             "type": "main",
             "index": 0
           }

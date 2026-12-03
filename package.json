@@ -16,7 +16,7 @@
     "verify:backup": "node setup/verify-backup.mjs",
     "verify:workflow": "node setup/verify-workflow.mjs",
     "verify:secrets": "node setup/secrets-scan.mjs",
-    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs setup/verify-workflow.test.mjs setup/order-workflow.test.mjs setup/secrets.test.mjs setup/storage.test.mjs"
+    "test:setup": "node --test setup/provision.test.mjs setup/apply-schema.test.mjs setup/configure-site.test.mjs setup/workflow.test.mjs setup/verify-backup.test.mjs setup/upload-workflow.test.mjs setup/verify-workflow.test.mjs setup/order-workflow.test.mjs setup/secrets.test.mjs setup/storage.test.mjs setup/google.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",

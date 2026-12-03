@@ -22,11 +22,14 @@ export const REQUIRED = [
   'github_client_id',
   'github_client_secret',
   'evo_instance',
-  'evo_apikey'
+  'evo_apikey',
+  'google_client_id',
+  'google_relay_url',
+  'google_relay_key'
 ]
 
 /** Nice to have: empty organization_id means "first organization". */
-export const OPTIONAL = ['organization_id', 'google_client_id']
+export const OPTIONAL = ['organization_id']
 
 export function isPlaceholder(value) {
   const text = String(value == null ? '' : value).trim()

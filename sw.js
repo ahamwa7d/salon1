@@ -9,7 +9,7 @@
  */
 'use strict'
 
-const CACHE = 'salon-shell-v5'
+const CACHE = 'salon-shell-v6'
 const CDN = 'https://cdn.jsdelivr.net'
 const SHELL = [
   './index.html',

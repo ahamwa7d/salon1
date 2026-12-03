@@ -1658,7 +1658,8 @@ document.addEventListener('alpine:init', () => {
         const v = String(this.settings[k] || '').trim()
         this.settings[k] = v && !/^https?:\/\//i.test(v) ? 'https://' + v.replace(/^\/+/, '') : v
       })
-      ;['logo_url', 'hero_image_url', 'about_image_url', 'map_url', 'social_whatsapp', 'google_drive_folder_id'].forEach(k => {
+      ;['logo_url', 'hero_image_url', 'about_image_url', 'map_url', 'social_whatsapp',
+        'google_sheet_id', 'google_drive_folder_id', 'google_account_email', 'google_relay_email'].forEach(k => {
         this.settings[k] = String(this.settings[k] || '').trim()
       })
       const keys = [
@@ -1669,7 +1670,9 @@ document.addEventListener('alpine:init', () => {
         'social_x', 'social_youtube', 'social_whatsapp',
         'seo_title_ar', 'seo_title_en', 'seo_description_ar', 'seo_description_en',
         'admin_whatsapp', 'evolution_api_url', 'evolution_api_key', 'evolution_instance',
-        'vat_rate', 'vat_inclusive', 'vat_number', 'google_sheet_url', 'google_drive_folder_id'
+        'vat_rate', 'vat_inclusive', 'vat_number',
+        'google_sheet_url', 'google_sheet_id', 'google_drive_folder_id',
+        'google_account_email', 'google_relay_email'
       ]
       const rows = keys
         // Never create empty rows for keys this database has not seeded yet:

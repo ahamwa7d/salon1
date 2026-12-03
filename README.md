@@ -201,8 +201,9 @@ window.APP_CONFIG = {
 Find both Supabase values in **Supabase → Project Settings → API**.
 Use the **publishable / anon** key only. Never put the `service_role` key in the browser.
 
-`GOOGLE_CLIENT_ID` is optional and only enables the browser-side Drive backup (section 5.1). It is a
-public OAuth client ID, not a secret. Leave it empty to hide the feature with an Arabic notice.
+`GOOGLE_CLIENT_ID` enables the browser-side Google features: the installer's Sheet/Drive creation and the
+admin Drive backup (section 5.1). It is a public OAuth client ID, not a secret. Leave it empty to hide the
+features with an Arabic notice.
 
 The matching **client secret** never goes into `config.js`, HTML, JS or this repository: the browser flow
 uses a token only. It is kept on the seller's machine in `~/.config/salon/google.json` (outside the repo,
@@ -323,10 +324,12 @@ Service pictures live in `img/services/` and are matched by service name (`servi
 The customer never touches code. `install.html` walks through three screens:
 
 1. **Salon data** — licence key, English slug, optional custom domain, manager email/password, WhatsApp number.
-2. **Accounts** — GitHub OAuth (repository + Pages) then Supabase OAuth (project + database), each on the
-   customer's own account. No password or personal access token ever reaches the seller.
-3. **Launch** — the page POSTs to the n8n webhook (`N8N_WEBHOOK_URL`) and shows the live booking and
-   admin URLs plus the manager login.
+2. **Accounts** — GitHub OAuth (repository + Pages), Supabase OAuth (project + database) and one Google
+   consent click. GitHub and Supabase use the customer's own accounts; Google creates the salon's own
+   Google Sheet and Drive folder. No password or personal access token ever reaches the seller, and the
+   Google account password is never requested — only the standard Google **Allow** consent.
+3. **Launch** — the page POSTs to the n8n webhook (`N8N_WEBHOOK_URL`) and shows the live booking/admin
+   URLs, the manager login, and links to the new Google Sheet and Drive folder.
 
 The n8n workflow (`salon-full-auto-installer.json`) then:
 
@@ -335,9 +338,16 @@ The n8n workflow (`salon-full-auto-installer.json`) then:
 3. deletes the template-only `CNAME` and `install.html` so the new site uses its own Pages URL,
 4. creates a Supabase project in the customer's organization and waits until it is healthy,
 5. runs `schema.sql` through the Management API,
-6. creates the manager Auth user (the `auth.users` trigger fills `public.admins`),
-7. pushes the generated `config.js` (URL + publishable key + salon name) to the repository,
-8. enables GitHub Pages, applies the custom-domain `CNAME` when one was supplied, sends the WhatsApp welcome message and marks the licence `used`.
+6. saves the Google Sheet URL, Sheet id, Drive folder id and relay email returned by `install.html` into
+   the new project's `settings` table,
+7. creates the manager Auth user (the `auth.users` trigger fills `public.admins`),
+8. pushes the generated `config.js` (URL + publishable key + salon name) to the repository,
+9. enables GitHub Pages, applies the custom-domain `CNAME` when one was supplied, sends the WhatsApp welcome message and marks the licence `used`.
+
+`install.html` creates the Sheet with the manager's short-lived Google token, then shares it (writer) with
+the single shared relay account. The same relay URL is stored as `google_sheet_url`, so the browser and the
+database triggers write to the same place. The relay is deployed once by the seller — see
+[`relay/README.md`](relay/README.md) — and no Apps Script is deployed per client.
 
 When a custom domain is entered, `install.html` shows the DNS records before launch (CNAME for a
 subdomain, four GitHub Pages A records for an apex domain). After the DNS provider propagates the
@@ -362,11 +372,19 @@ The licence table lives in the seller's master project, never in a client projec
    `npm run deploy:workflow` creates and links it automatically from `~/.config/salon/supabase-oauth.json`
    (never committed).
 5. Activate the workflow and keep `https://n8n.awj-bh.cloud/webhook/salon-auto-install` reachable.
-6. The three constants at the top of `install.html` (`GITHUB_CLIENT_ID`, `SUPABASE_CLIENT_ID`,
-   `N8N_WEBHOOK_URL`) are already filled in this repository. Replace them if you use your own OAuth apps,
-   and register the **exact** page URL as the OAuth callback in both the GitHub OAuth App and the Supabase
-   OAuth App (`https://salon.awj-bh.com/install.html` for production).
-7. Open `install.html` yourself and run it once with `TEST-1234`.
+6. Deploy the shared Sheet relay once: follow [`relay/README.md`](relay/README.md). Put its `/exec` URL and
+   master key in the n8n **Config Variables** (`google_relay_url`, `google_relay_key`), and only the relay
+   account address in `GOOGLE_RELAY_EMAIL` at the top of `install.html`. The key never enters the public
+   page.
+7. In Google Cloud, enable **Google Drive API** and **Google Sheets API**, add the exact installer origin
+   (for example `https://salon.awj-bh.com`) to **Authorised JavaScript origins**, and publish the OAuth
+   consent screen to **Production** so tokens do not expire after 7 days.
+8. The constants at the top of `install.html` (`GITHUB_CLIENT_ID`, `SUPABASE_CLIENT_ID`,
+   `N8N_WEBHOOK_URL`, `GOOGLE_CLIENT_ID`) are already filled in this repository. Replace them if you use
+   your own OAuth apps, and register the **exact** page URL as the OAuth callback in both the GitHub OAuth
+   App and the Supabase OAuth App (`https://salon.awj-bh.com/install.html` for production).
+9. Open `install.html` yourself and run it once with `TEST-1234`; check that `Connection test` receives the
+   test row.
 
 Uploading the workflow from this repository (instead of importing by hand):
 
@@ -588,12 +606,19 @@ Apps Script upserts by `invoice_no` / expense `id`, so a retry or a double write
 row. The dashboard shows sync health (sent / failed / pending) and a **Retry failed rows** button backed
 by `admin_sheet_health()` and `admin_retry_failed_sheet()`.
 
-1. Create a Google Sheet, then open **Extensions → Apps Script**.
-2. In **Admin → Settings → Google Sheets**, press **Copy Apps Script code** and paste it into the
-   Apps Script editor. Save the project.
-3. **Deploy → New deployment → Web app** with **Execute as: Me** and **Who has access: Anyone**.
-4. Copy the deployment URL ending in `/exec`, paste it into the settings field and save.
-5. Press **Send test row**, then check **Recent sync log** and the sheet's `Bookings` tab.
+**Automatic:** `install.html` creates the Sheet (`Bookings`, `Expenses`, `Connection test` tabs) and the
+`Salon Branding — <salon name>` Drive folder with the manager's Google consent, shares the Sheet with the
+shared relay account, and saves the relay URL in the new project's settings. The manager only presses
+**Send test row** once after installation to confirm the `Connection test` tab receives a row.
+
+The relay itself is deployed once by the seller from [`relay/Code.gs`](relay/Code.gs); see
+[`relay/README.md`](relay/README.md). It uses `SpreadsheetApp.openById()` and can only write to Sheets
+that were explicitly shared with its account. `MASTER_KEY` and the `/exec` URL are never committed.
+
+**Manual fallback (single salon without the installer):** create a Sheet, open **Extensions → Apps Script**,
+paste the code from **Admin → Settings → Google Sheets** (the *Copy manual fallback script* button), deploy
+as a Web App with **Execute as: Me** and **Who has access: Anyone**, then paste the `/exec` URL into the
+settings field and save. This per-salon script still works, but the relay avoids one deployment per client.
 
 `admin_sync_all_to_sheet()` re-sends up to 1000 recent bookings and 1000 recent expenses if the sheet
 was connected late. The log shows `Sent`, `Sending`, `Failed` or `Not sent` (`SKIPPED: …` explains
@@ -769,8 +794,9 @@ same row immediately for admins. See [docs/storage-architecture.md](docs/storage
 | Booking fails | Check the browser console/network tab; verify RLS policies were created by `schema.sql` |
 | Booking says the database is outdated | Run the latest `schema.sql` — `public_booking` and `public_info` must exist |
 | Landing page shows no services | Run `schema.sql`, add active services and staff, then reload; pictures fall back to `img/services/nails.jpg` |
-| Google Sheet says “Not sent” | Set the Apps Script `/exec` URL in Settings, save, then use **Send test row** |
-| Google Sheet shows **Failed** | Re-deploy the Apps Script as a Web App with access **Anyone** and copy the new `/exec` URL, then press **Retry failed rows** |
+| Google Sheet says “Not sent” | Confirm the installer saved `google_sheet_url` (Admin → Settings → Google Sheets), then press **Send test row** |
+| Google Sheet shows **Failed** | Check that the Sheet is shared with the relay account and that n8n's `google_relay_key` matches the deployed relay, then press **Retry failed rows** |
+| Installer Google button is disabled | Deploy `relay/Code.gs` once, then set `GOOGLE_RELAY_EMAIL` in `install.html` and `google_relay_url` / `google_relay_key` in n8n Config Variables |
 | Booking saved but “Sheets sync is delayed” | The record is safe in Supabase and in the local outbox; open Admin → Settings, confirm the `/exec` URL, then press **Retry failed rows** |
 | Image upload says “Connect Google Drive first” | Add `GOOGLE_CLIENT_ID` to `config.js`, connect Google in Admin → Backup, then upload again |
 | Logo is broken on the public page | Re-upload it after connecting Drive; the file must be link-readable (`anyone` / reader). Base64 is intentionally blocked |

@@ -13,7 +13,9 @@ function workflow(overrides = {}) {
     evo_instance: 'salon-demo',
     evo_apikey: 'evo-real',
     organization_id: '',
-    google_client_id: ID
+    google_client_id: ID,
+    google_relay_url: 'https://script.google.com/macros/s/deployment/exec',
+    google_relay_key: 'relay-key-real'
   }, overrides)
   return {
     id: 'wf1',
@@ -52,7 +54,7 @@ test('isPlaceholder spots the YOUR_… and empty defaults', () => {
 test('readAssignments maps Config Variables to plain values', () => {
   const values = readAssignments(workflow().nodes)
   assert.equal(values.github_client_id, 'Iv1.abc123')
-  assert.equal(Object.keys(values).length, 8)
+  assert.equal(Object.keys(values).length, 10)
 })
 
 test('inspectWorkflow reports a fully configured workflow as ready', () => {

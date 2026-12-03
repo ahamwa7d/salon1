@@ -2076,6 +2076,10 @@
                 </div>
 
                 <div class="mt-3 flex flex-wrap gap-2">
+                  <a class="btn btn-ghost btn-sm" x-show="String(settings.google_sheet_id || '').trim()" :href="'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(settings.google_sheet_id) + '/edit'" target="_blank" rel="noopener noreferrer">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                    <span x-text="t('sheet_open_google')"></span>
+                  </a>
                   <button type="button" class="btn btn-primary btn-sm" @click="testSheet()" :disabled="sheetTesting">
                     <svg class="h-4 w-4" :class="{ 'animate-spin': sheetTesting }"><use :href="sheetTesting ? '#i-refresh' : '#i-check'" /></svg>
                     <span x-text="sheetTesting ? t('sheet_testing') : t('sheet_test')"></span>
