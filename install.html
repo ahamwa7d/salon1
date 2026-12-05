@@ -457,7 +457,7 @@
       </div>
 
       <div class="progress-line" aria-hidden="true"><span id="form-progress"></span></div>
-      <p class="launch-hint" id="step1-hint">أكملي الحقول الخمسة للمتابعة — يتم حفظها تلقائيًا في هذا المتصفح.</p>
+      <p class="launch-hint" id="step1-hint">أكملي الحقول الخمسة للمتابعة.</p>
     </section>
 
     <!-- ---------- STEP 2 ---------- -->
@@ -864,7 +864,7 @@
       ? 'الدومين المخصص غير صالح — مثال صحيح: salon.yourdomain.com'
       : (done === checks.length
         ? 'البيانات مكتملة — انتقلي إلى ربط الحسابات.'
-        : 'أكملي الحقول الخمسة للمتابعة — يتم حفظها تلقائيًا في هذا المتصفح.')
+        : 'أكملي الحقول الخمسة للمتابعة.')
     $('step1-hint').className = 'launch-hint' + (done === checks.length && !domainProblem ? ' ready' : '')
 
     // oauth status
