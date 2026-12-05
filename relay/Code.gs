@@ -6,17 +6,24 @@
  * client's own Google Sheet. The Sheet is shared with this script's account by
  * install.html, so no per-client Apps Script deployment is needed.
  *
+ * Security model
+ * --------------
+ * - The master key is NOT stored in this file. Put it in
+ *   Project Settings -> Script properties as RELAY_MASTER_KEY.
+ * - n8n builds a per-Sheet URL:
+ *       ?sheet=<spreadsheet id>&sig=<HMAC-SHA256(sheet id, master key)>
+ *   The signature only works for that one Sheet, so a client cannot write to
+ *   another client's Sheet even if they copy their own URL.
+ * - The master key itself is accepted only for admin actions (whoami/claim).
+ *
  * Deploy once:
- *   1. Replace MASTER_KEY below with a long random string.
+ *   1. Project Settings -> Script properties -> add RELAY_MASTER_KEY.
  *   2. Deploy > New deployment > Web app.
  *      Execute as: Me   |   Who has access: Anyone
- *   3. Copy the /exec URL and MASTER_KEY into install.html.
- *
- * URL shape:
- *   https://script.google.com/macros/s/<deployment>/exec?sheet=<id>&key=<key>
+ *   3. Copy the /exec URL into n8n Config Variables as google_relay_url.
  */
 
-var MASTER_KEY = 'REPLACE_WITH_A_LONG_RANDOM_KEY'
+var MASTER_KEY_PROPERTY = 'RELAY_MASTER_KEY'
 
 var BOOKINGS_SHEET = 'Bookings'
 var EXPENSES_SHEET = 'Expenses'
@@ -36,6 +43,39 @@ var EXPENSE_HEADERS = [
 
 var TEST_HEADERS = ['Checked at', 'Result', 'Message']
 
+function masterKey_() {
+  return String(PropertiesService.getScriptProperties().getProperty(MASTER_KEY_PROPERTY) || '').trim()
+}
+
+function safeEqual_(a, b) {
+  a = String(a || '')
+  b = String(b || '')
+  if (a.length !== b.length) return false
+  var diff = 0
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+function hmacHex_(message, key) {
+  var bytes = Utilities.computeHmacSha256Signature(String(message), String(key))
+  var hex = ''
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i]
+    if (b < 0) b += 256
+    hex += ('0' + b.toString(16)).slice(-2)
+  }
+  return hex
+}
+
+function isWriteAuthorized_(params, data, master) {
+  var providedKey = String(params.key || '').trim()
+  if (providedKey && safeEqual_(providedKey, master)) return true
+  var sheetId = String(params.sheet || data.sheet_id || '').trim()
+  var providedSig = String(params.sig || '').trim()
+  if (!sheetId || !providedSig) return false
+  return safeEqual_(providedSig, hmacHex_(sheetId, master))
+}
+
 function doGet() {
   return json_({ ok: true, service: 'salon-sheet-relay' })
 }
@@ -49,23 +89,29 @@ function doPost(e) {
   }
   try {
     var params = (e && e.parameter) || {}
-    if (String(params.key || '') !== MASTER_KEY) {
-      return json_({ ok: false, error: 'unauthorized' })
-    }
-
     var data = parseBody_(e)
     var action = String(data.action || '').trim()
+    var master = masterKey_()
+    if (!master) return json_({ ok: false, error: 'relay_not_configured' })
 
-    if (action === 'whoami') {
-      return json_({ ok: true, email: Session.getEffectiveUser().getEmail() })
-    }
-
-    if (action === 'claim') {
+    if (action === 'whoami' || action === 'claim') {
+      if (!safeEqual_(String(params.key || '').trim(), master)) {
+        return json_({ ok: false, error: 'unauthorized' })
+      }
+      if (action === 'whoami') {
+        return json_({ ok: true, email: Session.getEffectiveUser().getEmail() })
+      }
       return json_(claim_(data))
     }
 
+    if (!isWriteAuthorized_(params, data, master)) {
+      return json_({ ok: false, error: 'unauthorized' })
+    }
+
     var sheetId = String(params.sheet || data.sheet_id || '').trim()
-    if (!sheetId) return json_({ ok: false, error: 'missing_sheet' })
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(sheetId)) {
+      return json_({ ok: false, error: 'invalid_sheet' })
+    }
     var ss = SpreadsheetApp.openById(sheetId)
 
     if (String(data.kind || '') === 'test') {

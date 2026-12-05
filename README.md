@@ -345,8 +345,9 @@ The n8n workflow (`salon-full-auto-installer.json`) then:
 9. enables GitHub Pages, applies the custom-domain `CNAME` when one was supplied, sends the WhatsApp welcome message and marks the licence `used`.
 
 `install.html` creates the Sheet with the manager's short-lived Google token, then shares it (writer) with
-the single shared relay account. The same relay URL is stored as `google_sheet_url`, so the browser and the
-database triggers write to the same place. The relay is deployed once by the seller — see
+the single shared relay account. n8n stores a **per-Sheet signed URL** as `google_sheet_url`
+(`?sheet=<id>&sig=<HMAC-SHA256>`), so the browser and the database triggers write to the same place without
+ever receiving the relay master key. The relay is deployed once by the seller — see
 [`relay/README.md`](relay/README.md) — and no Apps Script is deployed per client.
 
 When a custom domain is entered, `install.html` shows the DNS records before launch (CNAME for a
@@ -373,9 +374,10 @@ The licence table lives in the seller's master project, never in a client projec
    (never committed).
 5. Activate the workflow and keep `https://n8n.awj-bh.cloud/webhook/salon-auto-install` reachable.
 6. Deploy the shared Sheet relay once: follow [`relay/README.md`](relay/README.md). Put its `/exec` URL and
-   master key in the n8n **Config Variables** (`google_relay_url`, `google_relay_key`), and only the relay
-   account address in `GOOGLE_RELAY_EMAIL` at the top of `install.html`. The key never enters the public
-   page.
+   HMAC key in the n8n **Config Variables** (`google_relay_url`, `google_relay_key`), store the same key in
+   the Apps Script **Script properties** as `RELAY_MASTER_KEY`, and put only the relay account address in
+   `GOOGLE_RELAY_EMAIL` at the top of `install.html`. The key never enters the public page; n8n sends a
+   per-Sheet signature instead.
 7. In Google Cloud, enable **Google Drive API** and **Google Sheets API**, add the exact installer origin
    (for example `https://salon.awj-bh.com`) to **Authorised JavaScript origins**, and publish the OAuth
    consent screen to **Production** so tokens do not expire after 7 days.
@@ -613,7 +615,9 @@ shared relay account, and saves the relay URL in the new project's settings. The
 
 The relay itself is deployed once by the seller from [`relay/Code.gs`](relay/Code.gs); see
 [`relay/README.md`](relay/README.md). It uses `SpreadsheetApp.openById()` and can only write to Sheets
-that were explicitly shared with its account. `MASTER_KEY` and the `/exec` URL are never committed.
+that were explicitly shared with its account. The master key lives in Script properties
+(`RELAY_MASTER_KEY`) and n8n; the client only receives a per-Sheet HMAC signature. Neither the key nor a
+real `/exec` URL is ever committed.
 
 **Manual fallback (single salon without the installer):** create a Sheet, open **Extensions → Apps Script**,
 paste the code from **Admin → Settings → Google Sheets** (the *Copy manual fallback script* button), deploy
@@ -795,8 +799,8 @@ same row immediately for admins. See [docs/storage-architecture.md](docs/storage
 | Booking says the database is outdated | Run the latest `schema.sql` — `public_booking` and `public_info` must exist |
 | Landing page shows no services | Run `schema.sql`, add active services and staff, then reload; pictures fall back to `img/services/nails.jpg` |
 | Google Sheet says “Not sent” | Confirm the installer saved `google_sheet_url` (Admin → Settings → Google Sheets), then press **Send test row** |
-| Google Sheet shows **Failed** | Check that the Sheet is shared with the relay account and that n8n's `google_relay_key` matches the deployed relay, then press **Retry failed rows** |
-| Installer Google button is disabled | Deploy `relay/Code.gs` once, then set `GOOGLE_RELAY_EMAIL` in `install.html` and `google_relay_url` / `google_relay_key` in n8n Config Variables |
+| Google Sheet shows **Failed** | Check that the Sheet is shared with the relay account and that n8n's `google_relay_key` matches the relay's `RELAY_MASTER_KEY` script property, then press **Retry failed rows** |
+| Installer Google button is disabled | Deploy `relay/Code.gs` once, set `RELAY_MASTER_KEY` in Apps Script Script properties, then set `GOOGLE_RELAY_EMAIL` in `install.html` and `google_relay_url` / `google_relay_key` in n8n Config Variables |
 | Booking saved but “Sheets sync is delayed” | The record is safe in Supabase and in the local outbox; open Admin → Settings, confirm the `/exec` URL, then press **Retry failed rows** |
 | Image upload says “Connect Google Drive first” | Add `GOOGLE_CLIENT_ID` to `config.js`, connect Google in Admin → Backup, then upload again |
 | Logo is broken on the public page | Re-upload it after connecting Drive; the file must be link-readable (`anyone` / reader). Base64 is intentionally blocked |

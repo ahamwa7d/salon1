@@ -23,6 +23,7 @@ export const SECRET_PATTERNS = [
   ['Google API key', /AIza[0-9A-Za-z_-]{35}/],
   ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['JWT with a long payload', /eyJ[A-Za-z0-9_-]{30,}\.eyJ[A-Za-z0-9_-]{30,}\./],
+  ['relay master key', /salon_relay_[A-Za-z0-9]{20,}/],
   ['activation code', /\bAWJ-SLN-[A-F0-9]{6}\b/]
 ]
 

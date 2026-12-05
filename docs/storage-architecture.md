@@ -23,8 +23,9 @@
 
 1. المتصفح ينشئ الحجز في Supabase (أو عبر RPC للموظفة).
 2. **فوراً** يرسل المتصفح الصف إلى Relay المشترك (Apps Script) عبر `sendSheetRecord` باستخدام
-   `Content-Type: text/plain` لتجنّب CORS preflight. الرابط يحمل `?sheet=<id>&key=<master key>`،
-   والـ Relay يفتح جدول العميل بـ `SpreadsheetApp.openById()`.
+   `Content-Type: text/plain` لتجنّب CORS preflight. الرابط يحمل توقيعاً خاصاً بالجدول
+   `?sheet=<id>&sig=<HMAC-SHA256>` (بدون المفتاح الرئيسي)، والـ Relay يتحقق من التوقيع ثم يفتح
+   جدول العميل بـ `SpreadsheetApp.openById()`.
 3. في نفس الوقت يرسل trigger قاعدة البيانات `sync_appointment_sheet` الصف من الخادم عبر `pg_net`.
 4. إذا فشل الإرسال من المتصفح (شبكة، انقطاع، مهلة) يُحفظ الصف في **outbox** داخل `localStorage`،
    ويظهر تنبيه «تم الحفظ وسيُعاد الإرسال تلقائياً». عند فتح الإدارة لاحقاً يُعاد إرسال كل ما في
@@ -94,11 +95,12 @@
 ## 8. متطلبات الإعداد
 
 1. نشر Relay المشترك **مرة واحدة**: اتباع [`relay/README.md`](../relay/README.md)، ثم وضع رابط
-   `/exec` والمفتاح في متغيّرات n8n (`google_relay_url` و`google_relay_key`)، ووضع **بريد حساب
-   الـ Relay فقط** في `GOOGLE_RELAY_EMAIL` داخل `install.html`. المفتاح لا يُنشر في أي ملف عام.
+   `/exec` ومفتاح HMAC في متغيّرات n8n (`google_relay_url` و`google_relay_key`)، ووضع نفس المفتاح
+   في **Script properties** داخل Apps Script باسم `RELAY_MASTER_KEY`، ووضع **بريد حساب الـ Relay
+   فقط** في `GOOGLE_RELAY_EMAIL` داخل `install.html`. المفتاح لا يُنشر في أي ملف عام.
 2. `install.html` ينشئ Google Sheet ومجلد Drive داخل حساب المديرة بضغطة Allow واحدة، ويشارك الجدول
-   مع حساب الـ Relay، ويرسل معرّفات الملفات إلى n8n. يبني n8n قيمة `google_sheet_url`
-   (`?sheet=<id>&key=<key>`) على الخادم ويحفظها مع `google_sheet_id` و`google_drive_folder_id`.
+   مع حساب الـ Relay، ويرسل معرّفات الملفات إلى n8n. يبني n8n قيمة `google_sheet_url` موقّعة
+   (`?sheet=<id>&sig=<HMAC-SHA256>`) على الخادم ويحفظها مع `google_sheet_id` و`google_drive_folder_id`.
 3. تفعيل Google Drive API وSheets API في Google Cloud، وإضافة أصل صفحة التثبيت إلى
    **Authorised JavaScript origins**، ونشر شاشة الموافقة إلى **Production**.
 4. إدخال `GOOGLE_CLIENT_ID` في `config.js` (أو عبر متغيّر n8n `google_client_id`).

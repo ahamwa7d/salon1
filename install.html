@@ -302,8 +302,9 @@
 
   // The Google account that owns the shared relay (relay/README.md).
   // Only the address is public: it is used to share each new Sheet (writer)
-  // with the relay. The relay URL and master key live in n8n Config Variables
-  // and are never shipped in this public page.
+  // with the relay. The relay URL and HMAC key live in n8n Config Variables;
+  // the page never receives the key, only the per-Sheet signed URL is built
+  // server-side by n8n.
   const GOOGLE_RELAY_EMAIL = "Yousef_h@live.com";
 </script>
 

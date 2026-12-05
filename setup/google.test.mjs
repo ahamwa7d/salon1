@@ -33,7 +33,12 @@ test('install.html never asks for a Google password', async () => {
 
 test('the shared relay opens the Sheet by id and upserts records', async () => {
   const code = await read('relay/Code.gs')
-  assert.match(code, /MASTER_KEY/)
+  assert.match(code, /RELAY_MASTER_KEY/)
+  assert.match(code, /PropertiesService\.getScriptProperties/)
+  assert.match(code, /Utilities\.computeHmacSha256Signature/)
+  assert.match(code, /safeEqual_/)
+  assert.match(code, /isWriteAuthorized_/)
+  assert.doesNotMatch(code, /salon_relay_[A-Za-z0-9]{20,}/)
   assert.match(code, /SpreadsheetApp\.openById/)
   assert.doesNotMatch(code, /getActiveSpreadsheet/)
   assert.match(code, /function doPost/)
@@ -42,6 +47,16 @@ test('the shared relay opens the Sheet by id and upserts records', async () => {
   assert.match(code, /writeBooking_/)
   assert.match(code, /writeExpense_/)
   assert.match(code, /writeTest_/)
+})
+
+test('the repository never contains a real relay master key', async () => {
+  const code = await read('relay/Code.gs')
+  assert.doesNotMatch(code, /salon_relay_[A-Za-z0-9]{20,}/)
+  const wf = JSON.parse(await read('salon-full-auto-installer.json'))
+  const vars = wf.nodes.find((node) => node.name === 'Config Variables')
+  const relayKey = vars.parameters.assignments.assignments.find((item) => item.name === 'google_relay_key')
+  assert.ok(relayKey, 'relay key assignment exists')
+  assert.match(relayKey.value, /^YOUR_/, 'the repository only carries a placeholder')
 })
 
 test('the installer workflow saves the Google settings into the new project', async () => {
@@ -59,6 +74,10 @@ test('the installer workflow saves the Google settings into the new project', as
   assert.match(prepare.parameters.jsCode, /google_relay_url/)
   assert.match(prepare.parameters.jsCode, /google_relay_key/)
   assert.match(prepare.parameters.jsCode, /googleSheetUrl/)
+  // The client URL carries a per-Sheet signature, never the master key.
+  assert.match(prepare.parameters.jsCode, /hmacSha256Hex_/)
+  assert.match(prepare.parameters.jsCode, /&sig=/)
+  assert.doesNotMatch(prepare.parameters.jsCode, /&key=/)
 
   const vars = wf.nodes.find((node) => node.name === 'Config Variables')
   const relayKey = vars.parameters.assignments.assignments.find((item) => item.name === 'google_relay_key')
