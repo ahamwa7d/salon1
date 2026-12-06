@@ -362,7 +362,9 @@ document.addEventListener('alpine:init', () => {
       return this.publicInfo.salon_name || this.settings.salon_name || this.brandName || appConfigName || this.t('app_title')
     },
     get brandLogo() {
-      return this.publicInfo.logo_url || this.settings.logo_url || ''
+      // Every installation shows the product mark until the salon uploads its
+      // own logo in Admin → Settings.
+      return this.publicInfo.logo_url || this.settings.logo_url || 'img/icon-512.png'
     },
     get brandTagline() {
       const value = this.lang === 'ar'

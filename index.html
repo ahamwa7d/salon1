@@ -9,14 +9,14 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta id="app-name" name="application-name" content="Salon" />
+  <meta id="app-name" name="application-name" content="Awj Salon System" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta id="apple-app-title" name="apple-mobile-web-app-title" content="Salon" />
+  <meta id="apple-app-title" name="apple-mobile-web-app-title" content="Awj Salon System" />
   <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png" />
   <!-- The brand name, description and social image are filled from the admin
        dashboard settings at runtime. These defaults keep the page valid
        before the settings load and for crawlers that do not run JavaScript. -->
-  <meta id="meta-description" name="description" content="حجز مواعيد أونلاين وعناية وتجميل. احجزي موعدك في أقل من دقيقة." />
+  <meta id="meta-description" name="description" content="Awj Salon System — منصة لإدارة حجوزات الصالونات والعملاء والخدمات والموظفين." />
   <meta id="meta-keywords" name="keywords" content="حجز مواعيد, صالون, تجميل, عناية" />
   <meta id="meta-author" name="author" content="Salon" />
   <!-- After go-live, replace YOUR-DOMAIN with the real domain and uncomment both tags:
@@ -25,8 +25,8 @@
   -->
 
   <meta property="og:type" content="website" />
-  <meta id="og-site-name" property="og:site_name" content="Salon" />
-  <meta id="og-title" property="og:title" content="حجز مواعيد أونلاين" />
+  <meta id="og-site-name" property="og:site_name" content="Awj Salon System" />
+  <meta id="og-title" property="og:title" content="Awj Salon System — منصة إدارة حجوزات الصالونات" />
   <meta id="og-description" property="og:description" content="احجزي موعدك أونلاين في أقل من دقيقة." />
   <meta id="og-image" property="og:image" content="img/og-cover.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -34,8 +34,8 @@
   <meta id="twitter-description" name="twitter:description" content="احجزي موعدك أونلاين في أقل من دقيقة." />
   <meta id="twitter-image" name="twitter:image" content="img/og-cover.jpg" />
 
-  <title id="page-title">حجز مواعيد أونلاين</title>
-  <link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23db2777'/%3E%3Cpath d='M16 5.5l2.2 6.3 6.3 2.2-6.3 2.2L16 22.5l-2.2-6.3L7.5 14l6.3-2.2z' fill='white'/%3E%3C/svg%3E" />
+  <title id="page-title">Awj Salon System — منصة إدارة حجوزات الصالونات</title>
+  <link id="favicon" rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -468,6 +468,29 @@
             <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-star" /></svg><span x-text="t('hero_badge_1')"></span></span>
             <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-heart" /></svg><span x-text="t('hero_badge_2')"></span></span>
             <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-pink-300"><use href="#i-shield" /></svg><span x-text="t('hero_badge_3')"></span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Platform identity: this visible name must match the Google OAuth
+           app name ("Awj Salon System") exactly for verification. -->
+      <section id="platform" class="border-y border-pink-100 bg-gradient-to-b from-white to-pink-50/50">
+        <div class="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-[1.6fr_1fr] md:items-center">
+          <div class="flex items-start gap-4">
+            <img src="img/awj-logo.jpg" alt="Awj Salon System" width="64" height="64" class="h-16 w-16 shrink-0 rounded-2xl bg-white object-contain ring-1 ring-pink-100" />
+            <div>
+              <p class="text-[11px] font-black uppercase tracking-[0.24em] text-pink-600">Awj Salon System</p>
+              <h2 class="mt-1 text-xl font-black tracking-tight text-gray-900 sm:text-2xl">منصة إدارة حجوزات الصالونات</h2>
+              <p class="mt-2 max-w-2xl text-sm font-medium leading-relaxed text-gray-600">
+                <b class="text-gray-900">Awj Salon System</b> هي منصة لإدارة حجوزات الصالونات والعملاء والخدمات والموظفين:
+                حجز المواعيد أونلاين، إدارة الخدمات والموظفات، الفواتير وضريبة القيمة المضافة، التقارير،
+                ومزامنة السجلات مع Google Sheets داخل حساب الصالون.
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 md:justify-end">
+            <a href="privacy.html" class="btn btn-soft btn-sm">سياسة الخصوصية</a>
+            <a href="terms.html" class="btn btn-soft btn-sm">الشروط والأحكام</a>
           </div>
         </div>
       </section>
@@ -3028,10 +3051,10 @@
   <script src="config.js"></script>
   <!-- Google Identity Services: loaded now, only used when the manager connects Drive. -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/i18n.min.js?v=20261202b"></script>
+  <script src="js/i18n.min.js?v=20261206a"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="js/storage.min.js?v=20261202b"></script>
-  <script src="js/app.min.js?v=20261202b"></script>
+  <script src="js/storage.min.js?v=20261206a"></script>
+  <script src="js/app.min.js?v=20261206a"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
   <script>
     (function () {

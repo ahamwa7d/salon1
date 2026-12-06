@@ -1,7 +1,7 @@
 {
-  "name": "صالون التجميل",
-  "short_name": "الصالون",
-  "description": "حجز مواعيد وعناية وتجميل · Book appointments and manage the salon.",
+  "name": "Awj Salon System",
+  "short_name": "Awj Salon",
+  "description": "منصة لإدارة حجوزات الصالونات والعملاء والخدمات والموظفين · Awj Salon System manages salon bookings, clients, services and staff.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
