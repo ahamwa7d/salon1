@@ -26,6 +26,8 @@ test('install.html creates the Sheet, Drive folder and private relay after Googl
   assert.match(html, /authorizeRelayPopup/)
   assert.match(html, /salon-relay-authorized/)
   assert.match(html, /action=authorize/)
+  assert.match(html, /relaySelfTest/)
+  assert.match(html, /Installer readiness check/)
   assert.match(html, /google_sheet_id:\s*state\.google_sheet_id/)
   assert.match(html, /google_drive_folder_id:\s*state\.google_drive_folder_id/)
   assert.match(html, /google_relay_url:\s*state\.google_relay_url/)

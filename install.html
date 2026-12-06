@@ -1169,6 +1169,39 @@
     })
   }
 
+  // Writes one row to the relay's "Connection test" tab. This is the final
+  // end-to-end proof that the per-client relay can reach the client's Sheet.
+  function relaySelfTest() {
+    var endpoint = relayEndpoint()
+    if (!endpoint) return Promise.reject(new Error('relay_missing'))
+    var attempt = function (left) {
+      return fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          kind: 'test',
+          checked_at: new Date().toISOString(),
+          ok: true,
+          message: 'Installer readiness check'
+        })
+      }).then(function (res) {
+        return res.text()
+      }).then(function (text) {
+        var data = null
+        try { data = text ? JSON.parse(text) : null } catch (_e) { data = null }
+        if (!data || data.ok !== true) throw new Error('relay_test')
+        return true
+      }).catch(function (error) {
+        if (left <= 1) throw error
+        return new Promise(function (resolve) { setTimeout(resolve, 800) })
+          .then(function () { return attempt(left - 1) })
+      })
+    }
+    return attempt(3)
+  }
+
   // Opens Google's one-time "Allow" page for the private relay. The relay
   // posts a message back after approval, so the installer can mark it ready
   // without keeping the Google token or any seller-side access.
@@ -1236,6 +1269,7 @@
     var code = String((error && error.message) || error || '')
     if (code === 'relay_template') return 'تعذّر تحميل قالب Relay من الموقع. حدّثي الصفحة أو تواصلي مع مزوّد الخدمة.'
     if (code === 'relay_missing' || code === 'relay_ping') return 'لم يكتمل تفعيل Relay الخاص. أعيدي المحاولة من بطاقة Google.'
+    if (code === 'relay_test') return 'تم السماح للسكربت لكن تعذّر اختبار الكتابة في الجدول. أعيدي المحاولة من بطاقة Google.'
     if (code === 'secure_random') return 'هذا المتصفح لا يدعم التوليد الآمن للمفاتيح. استخدمي Chrome أو Safari حديثًا.'
     if (code === 'popup_blocked') return 'منع المتصفح نافذة السماح. اضغطي بطاقة Google مرة أخرى واسمحي بالنوافذ المنبثقة.'
     if (code === 'authorize_timeout' || code === 'authorize_cancelled' || code === 'popup_closed') {
@@ -1264,10 +1298,11 @@
     status.className = 'oauth-status'
 
     authorizeRelayPopup()
+      .then(function () { return relaySelfTest() })
       .then(function () {
         state.google_relay_authorized = '1'
         saveState()
-        flash('تم تفعيل مزامنة Google بنجاح.')
+        flash('تم تفعيل مزامنة Google واختبار الكتابة في الجدول بنجاح.')
       })
       .catch(function (error) {
         showError(googleErrorText(error))
