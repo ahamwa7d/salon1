@@ -304,16 +304,14 @@
   const GOOGLE_CLIENT_ID = "890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com";
 
   // Shared Salon Sheet Relay (deploy relay/Code.gs once in the seller's
-  // Google account). Fill these three values before publishing this page:
-  // 1) the /exec URL of the deployed Web App (access: Anyone),
-  // 2) the RELAY_MASTER_KEY stored in that project's Script Properties,
-  // 3) the Google address that owns the relay (it receives edit access to
-  //    the client's Sheet so it can append backup rows).
-  // Keep the real key out of a public repository; prefer a private install
-  // page or a throw-away install key.
-  const GOOGLE_RELAY_URL = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec";
+  // Google account). The /exec URL and relay account are fixed for this
+  // deployment. The third value is the RELAY_MASTER_KEY stored in that
+  // project's Script Properties; it is intentionally left blank here because
+  // this page is public. Fill it at deploy time, or use a private install page
+  // / a dedicated install key.
+  const GOOGLE_RELAY_URL = "https://script.google.com/macros/s/AKfycbzPP2gtRQNL_2YpgNnmG9TomrthA_26cNq3YZ-LD_tl09-xDEzHarO7dvpZaHnztjwR6A/exec";
   const GOOGLE_RELAY_KEY = "YOUR_RELAY_MASTER_KEY";
-  const GOOGLE_RELAY_EMAIL = "relay-owner@example.com";
+  const GOOGLE_RELAY_EMAIL = "Yousef_h@live.com";
 </script>
 
 <div class="shell">

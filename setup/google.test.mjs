@@ -27,9 +27,9 @@ test('install.html creates the Sheet and shares it with the shared relay', async
   assert.match(html, /role:\s*'writer'/)
   assert.match(html, /emailAddress:\s*GOOGLE_RELAY_EMAIL/)
   // Relay configuration is explicit and never a per-client script.
-  assert.match(html, /const GOOGLE_RELAY_URL = "https:\/\/script\.google\.com\/macros\/s\/YOUR_DEPLOYMENT_ID\/exec"/)
+  assert.match(html, /const GOOGLE_RELAY_URL = "https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec"/)
   assert.match(html, /const GOOGLE_RELAY_KEY = "YOUR_RELAY_MASTER_KEY"/)
-  assert.match(html, /const GOOGLE_RELAY_EMAIL = "relay-owner@example\.com"/)
+  assert.match(html, /const GOOGLE_RELAY_EMAIL = "Yousef_h@live\.com"/)
   // The test URL carries both the Sheet id and the master key.
   assert.match(html, /GOOGLE_RELAY_URL \+ '\?sheet=' \+ encodeURIComponent\(id\) \+ '&key='/)
   assert.match(html, /relaySelfTest/)
