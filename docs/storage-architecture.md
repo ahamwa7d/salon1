@@ -94,20 +94,21 @@
 
 ## 8. متطلبات الإعداد
 
-1. تفعيل **Google Drive API** و**Google Sheets API** و**Apps Script API** في Google Cloud، وإضافة
-   أصل صفحة التثبيت إلى **Authorised JavaScript origins**، وإضافة صلاحيات
-   `drive.file` و`spreadsheets` و`script.projects` و`script.deployments` إلى شاشة الموافقة،
-   ونشرها إلى **Production** (قد تطلب Google مراجعة لصلاحيات Apps Script).
-2. `install.html` ينشئ Google Sheet ومجلد Drive داخل حساب المديرة، ثم ينشئ **مشروع Apps Script
-   خاصاً بالعميل**، يرفع إليه `relay/ClientRelay.gs` بعد تضمين معرّف الجدول ومفتاح عشوائي،
-   وينشره كتطبيق ويب. يظهر **Allow** إضافي مرة واحدة لتفويض السكربت، ثم يرسل الرابط والمفتاح
-   والمعرّفات إلى n8n. يحفظ n8n قيمة `google_sheet_url` بالشكل `?key=<client key>` مع
+1. تفعيل **Google Drive API** و**Google Sheets API** في Google Cloud، وإضافة أصل صفحة التثبيت إلى
+   **Authorised JavaScript origins**، وإضافة صلاحيتي `drive.file` و`spreadsheets` إلى شاشة
+   الموافقة، ونشرها إلى **Production**. لا حاجة لتفعيل Apps Script API.
+2. `install.html` ينشئ Google Sheet (بأوراق `Bookings` و`Expenses` و`Connection test`) ومجلد Drive
+   داخل حساب المديرة، ثم يشارك **الجدول فقط** مع حساب Relay المشترك عبر
+   `permissions.create` (`role: writer`)، ويرسل صف اختبار إلى
+   `/exec?sheet=<id>&key=<RELAY_MASTER_KEY>`. لا يُنشأ مشروع Apps Script داخل حساب العميل.
+   يرسل المتصفح رابط Relay والمفتاح إلى n8n، لكن n8n لا يخزّن المفتاح في مشروع العميل: يحسب
+   توقيعاً لكل جدول ويحفظ `google_sheet_url` بالشكل `?sheet=<id>&sig=<signature>` مع
    `google_sheet_id` و`google_drive_folder_id` وبريد حساب Google.
 3. إدخال `GOOGLE_CLIENT_ID` في `config.js` (أو عبر متغيّر n8n `google_client_id`).
 4. تطبيق `schema.sql` على مشروع الصالون لإنشاء `storage_refs` والدوال الجديدة.
 
-> **المسار الاحتياطي اليدوي:** `relay/Code.gs` يبقى متاحاً كـ Relay مشترك لتثبيت يدوي قديم أو
-> لصالون واحد بدون المثبّت، عبر `google_relay_url` و`google_relay_key` في n8n. التثبيت الآلي
-> لا يستخدمه ولا يشارك أي جدول مع حساب المزوّد.
+> **مصدر Relay:** `relay/Code.gs` هو Relay المشترك الوحيد المستخدم في التثبيت الآلي، ويُنشر مرة
+> واحدة في حساب المزوّد. يملك حساب Relay صلاحية تعديل على جدول النسخ الاحتياطي فقط. ملف
+> `relay/ClientRelay.gs` يبقى للتثبيتات اليدوية القديمة فقط.
 
 > أسرار OAuth تبقى في `config.js` وملفات البيئة خارج Git. لا يُرفع أي مفتاح سري إلى المستودع.

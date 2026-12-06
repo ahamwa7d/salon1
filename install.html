@@ -298,9 +298,22 @@
 
   // Public Google OAuth client (the same value written into config.js).
   // The manager authorises it once; the app never sees a Google password.
-  // The Apps Script scopes let this page create a private relay inside the
-  // manager's own Google account, so the seller never gets Sheet access.
+  // The browser only creates the Sheet/Folder in the manager's own account,
+  // then shares the Sheet with the shared relay account. No Apps Script
+  // project is created from the browser.
   const GOOGLE_CLIENT_ID = "890879430770-as41nbt8u12q320vpoc01e2tc3qcrlgi.apps.googleusercontent.com";
+
+  // Shared Salon Sheet Relay (deploy relay/Code.gs once in the seller's
+  // Google account). Fill these three values before publishing this page:
+  // 1) the /exec URL of the deployed Web App (access: Anyone),
+  // 2) the RELAY_MASTER_KEY stored in that project's Script Properties,
+  // 3) the Google address that owns the relay (it receives edit access to
+  //    the client's Sheet so it can append backup rows).
+  // Keep the real key out of a public repository; prefer a private install
+  // page or a throw-away install key.
+  const GOOGLE_RELAY_URL = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec";
+  const GOOGLE_RELAY_KEY = "YOUR_RELAY_MASTER_KEY";
+  const GOOGLE_RELAY_EMAIL = "relay-owner@example.com";
 </script>
 
 <div class="shell">
@@ -499,8 +512,8 @@
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 1-3.4 1a5.9 5.9 0 0 1-5.5-4H3.2v2.6A10 10 0 0 0 12 22z" opacity=".8"/><path d="M6.5 14a6 6 0 0 1 0-3.9V7.5H3.2a10 10 0 0 0 0 9z" opacity=".6"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.2 7.5l3.3 2.6A5.9 5.9 0 0 1 12 6z" opacity=".9"/></svg>
         </span>
         <span class="oauth-body">
-          <strong>3. ربط Google وإنشاء Relay خاص</strong>
-          <small>ينشئ Google Sheet ومجلد Drive و Relay داخل حسابكِ وحده — بدون مشاركة أي ملف مع مزوّد الخدمة. سيظهر Allow إضافي مرة واحدة لتشغيل السكربت.</small>
+          <strong>3. ربط Google وإنشاء الجدول</strong>
+          <small>ينشئ Google Sheet ومجلد Drive داخل حسابكِ، ثم يشارك الجدول تلقائيًا مع حساب Relay الآمن الخاص بالنسخ الاحتياطي ويختبر الكتابة في ورقة Connection test. لا يُنشأ أي سكربت داخل حسابكِ.</small>
         </span>
         <span class="oauth-status" id="google-status">غير مرتبط</span>
       </a>
@@ -671,7 +684,7 @@
 
       <div class="notice ok">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-        <span><b>جاهز للاستخدام وبخصوصية كاملة.</b> بعد انتهاء التثبيت لا يحتفظ مزوّد الخدمة بأي وصول إلى موقعكِ أو قاعدة بياناتكِ أو جدول Google أو نسخكِ الاحتياطية. كل شيء يعمل داخل حساباتكِ (GitHub وSupabase وGoogle)، والنسخ الاحتياطي يُحفظ في Google Drive الخاص بكِ ويمكن إيقافه من الإعدادات.</span>
+        <span><b>جاهز للاستخدام.</b> الموقع وقاعدة البيانات داخل حسابيكِ (GitHub وSupabase)، والنسخ الاحتياطي يُحفظ في Google Drive وGoogle Sheets الخاصين بكِ. يُمنح حساب Relay الخاص بمزوّد الخدمة صلاحية كتابة على ملف الجدول المخصص للنسخ الاحتياطي فقط — ولا يستطيع الوصول إلى أي ملف آخر، ويمكنك سحب الصلاحية في أي وقت من إعدادات Google.</span>
       </div>
 
       <div class="link-box">
@@ -727,13 +740,13 @@
     license_key: '', salon_slug: '', custom_domain: '', admin_email: '', admin_password: '',
     whatsapp_cc: '+973', whatsapp: '',
     github_code: '', supabase_code: '',
-    // Google Sheet + Drive + a private relay created inside the manager's own
-    // Google account with one consent click. Nothing is shared with the seller.
+    // Google Sheet + Drive folder created in the manager's own account. The
+    // Sheet is shared with the shared relay account for write-only backups.
+    // No Apps Script project or deployment is created from this page.
     google_sheet_id: '', google_drive_folder_id: '',
     google_sheet_link: '', google_folder_link: '',
     google_account_email: '', google_relay_email: '',
     google_relay_url: '', google_relay_key: '',
-    google_relay_script_id: '', google_relay_deployment_id: '',
     google_relay_authorized: ''
   }
 
@@ -833,12 +846,17 @@
       digits(state.whatsapp).length >= 7
   }
 
+  function relayConfigured() {
+    return GOOGLE_RELAY_URL_RE.test(String(GOOGLE_RELAY_URL || '')) &&
+      String(GOOGLE_RELAY_KEY || '').indexOf('YOUR_') !== 0 &&
+      String(GOOGLE_RELAY_KEY || '').length >= 16 &&
+      validEmail(GOOGLE_RELAY_EMAIL)
+  }
+
   function googleReady() {
     return Boolean(
       state.google_sheet_id &&
-      state.google_drive_folder_id &&
-      state.google_relay_url &&
-      state.google_relay_key &&
+      relayConfigured() &&
       state.google_relay_authorized === '1'
     )
   }
@@ -897,7 +915,7 @@
     var gb = $('google-status')
     gb.textContent = googleReady()
       ? 'تم الربط ✓'
-      : (state.google_relay_url ? 'اضغطي للسماح' : 'غير مرتبط')
+      : (!relayConfigured() ? 'غير مهيأ' : (state.google_sheet_id ? 'أعيدي المحاولة' : 'غير مرتبط'))
     gb.className = 'oauth-status' + (googleReady() ? ' done' : '')
     var linked = linkedCount()
     var s2 = $('step2-state')
@@ -914,7 +932,9 @@
     so.textContent = (state.github_code && state.supabase_code) ? 'مرتبط بالكامل ✓' : 'ناقص'
     so.className = 'pill' + (state.github_code && state.supabase_code ? ' ok' : '')
     var sg = $('sum-google')
-    sg.textContent = googleReady() ? 'جاهز ✓' : (state.google_relay_url ? 'بانتظار السماح' : 'غير مرتبط')
+    sg.textContent = googleReady()
+      ? 'جاهز ✓'
+      : (!relayConfigured() ? 'غير مهيأ' : (state.google_sheet_id ? 'بانتظار الاختبار' : 'غير مرتبط'))
     sg.className = 'pill' + (googleReady() ? ' ok' : '')
 
     // launch
@@ -954,13 +974,8 @@
     'openid',
     'email',
     'https://www.googleapis.com/auth/drive.file',
-    'https://www.googleapis.com/auth/spreadsheets',
-    'https://www.googleapis.com/auth/script.projects',
-    'https://www.googleapis.com/auth/script.deployments'
+    'https://www.googleapis.com/auth/spreadsheets'
   ].join(' ')
-  // The relay source is served from this same site. It is uploaded into the
-  // manager's own Apps Script project; the seller never sees the Sheet.
-  var GOOGLE_RELAY_TEMPLATE = 'relay/ClientRelay.gs'
   var GOOGLE_RELAY_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/
   var googleTokenClient = null
   var googleTokenPending = null
@@ -1028,126 +1043,60 @@
     })
   }
 
-  function relayTemplateUrl() {
-    return new URL(GOOGLE_RELAY_TEMPLATE, location.href).toString()
+  function buildRelayEndpoint(sheetId) {
+    if (!relayConfigured()) return ''
+    var id = String(sheetId || state.google_sheet_id || '').trim()
+    if (!id) return ''
+    return GOOGLE_RELAY_URL + '?sheet=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(GOOGLE_RELAY_KEY)
   }
 
-  function loadRelayTemplate() {
-    return fetch(relayTemplateUrl(), { cache: 'no-store' }).then(function (res) {
-      if (!res.ok) throw new Error('relay_template')
-      return res.text()
-    }).then(function (source) {
-      if (!source ||
-        source.indexOf('__SHEET_ID__') === -1 ||
-        source.indexOf('__CLIENT_KEY__') === -1 ||
-        source.indexOf('__INSTALLER_ORIGIN__') === -1) {
-        throw new Error('relay_template')
-      }
-      return source
+  // The shared relay only needs edit access to this one Sheet. Listing first
+  // makes the call idempotent when the manager retries after a partial run.
+  function shareSheetWithRelay(token, sheetId) {
+    var listUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId) +
+      '/permissions?fields=' + encodeURIComponent('permissions(id,type,role,emailAddress)')
+    return googleApi(listUrl, { method: 'GET' }, token).then(function (res) {
+      var permissions = (res && res.permissions) || []
+      var email = GOOGLE_RELAY_EMAIL.toLowerCase()
+      var already = permissions.some(function (p) {
+        return String((p && p.emailAddress) || '').toLowerCase() === email &&
+          (p.role === 'writer' || p.role === 'owner')
+      })
+      if (already) return true
+      return googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId) +
+        '/permissions?sendNotificationEmail=false&fields=id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'writer',
+          type: 'user',
+          emailAddress: GOOGLE_RELAY_EMAIL
+        })
+      }, token)
+    }).then(function () {
+      return true
+    }, function (error) {
+      var wrapped = new Error('share')
+      wrapped.detail = error
+      throw wrapped
     })
   }
 
-  function newClientKey() {
-    if (!window.crypto || !window.crypto.getRandomValues) throw new Error('secure_random')
-    var bytes = new Uint8Array(32)
-    window.crypto.getRandomValues(bytes)
-    var key = ''
-    for (var i = 0; i < bytes.length; i++) key += ('0' + bytes[i].toString(16)).slice(-2)
-    return key
-  }
-
-  function installerOrigin() {
-    var origin = String(location.origin || '')
-    if (!/^https?:\/\/[A-Za-z0-9.\-:\[\]]+$/.test(origin)) throw new Error('origin')
-    return origin
-  }
-
-  function appsScriptCall(path, method, body, token) {
-    return googleApi('https://script.googleapis.com/v1' + path, {
-      method: method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined
-    }, token)
-  }
-
-  // Creates a private Apps Script relay inside the manager's own account and
-  // deploys it as an anonymous web app. The Sheet is never shared with the
-  // seller, so there is no permanent seller access to revoke later.
-  function createClientRelay(token, sheetId, name) {
-    var clientKey = newClientKey()
-    var scriptId = ''
-    var manifest = JSON.stringify({
-      timeZone: 'Asia/Bahrain',
-      exceptionLogging: 'STACKDRIVER',
-      runtimeVersion: 'V8',
-      oauthScopes: ['https://www.googleapis.com/auth/spreadsheets'],
-      webapp: {
-        executeAs: 'USER_DEPLOYING',
-        access: 'ANYONE_ANONYMOUS'
-      }
-    }, null, 2)
-
-    return loadRelayTemplate()
-      .then(function (source) {
-        var code = source
-          .replace(/__SHEET_ID__/g, sheetId)
-          .replace(/__CLIENT_KEY__/g, clientKey)
-          .replace(/__INSTALLER_ORIGIN__/g, installerOrigin())
-        if (/__[A-Z][A-Z_]+__/.test(code)) throw new Error('relay_template')
-        return appsScriptCall('/projects', 'POST', {
-          title: 'Salon Relay — ' + name,
-          parentId: sheetId
-        }, token).then(function (project) {
-          scriptId = String((project && project.scriptId) || '').trim()
-          if (!scriptId) throw new Error('script_create')
-          return appsScriptCall('/projects/' + encodeURIComponent(scriptId) + '/content', 'PUT', {
-            files: [
-              { name: 'Code', type: 'SERVER_JS', source: code },
-              { name: 'appsscript', type: 'JSON', source: manifest }
-            ]
-          }, token)
-        }).then(function () {
-          return appsScriptCall('/projects/' + encodeURIComponent(scriptId) + '/versions', 'POST', {
-            description: 'v1'
-          }, token)
-        }).then(function (version) {
-          var versionNumber = Number(version && version.versionNumber)
-          if (!versionNumber) throw new Error('script_version')
-          return appsScriptCall('/projects/' + encodeURIComponent(scriptId) + '/deployments', 'POST', {
-            versionNumber: versionNumber,
-            manifestFileName: 'appsscript',
-            description: 'Salon relay'
-          }, token)
-        }).then(function (deployment) {
-          var deploymentId = String((deployment && deployment.deploymentId) || '').trim()
-          var entry = ((deployment && deployment.entryPoints) || []).filter(function (item) {
-            return item && item.webApp && item.webApp.url
-          })[0]
-          var url = String((entry && entry.webApp && entry.webApp.url) || '').trim() ||
-            (deploymentId ? 'https://script.google.com/macros/s/' + deploymentId + '/exec' : '')
-          if (!deploymentId || !GOOGLE_RELAY_URL_RE.test(url)) throw new Error('script_deploy')
-          return {
-            url: url,
-            key: clientKey,
-            scriptId: scriptId,
-            deploymentId: deploymentId
-          }
-        })
-      })
-      .catch(function (error) {
-        // A half-created script would keep access to the Sheet; remove it.
-        if (scriptId) {
-          googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(scriptId), {
-            method: 'DELETE'
-          }, token).catch(function () { /* best-effort cleanup */ })
-        }
-        throw error
-      })
-  }
-
   function relayEndpoint() {
-    if (!GOOGLE_RELAY_URL_RE.test(String(state.google_relay_url || '')) || !state.google_relay_key) return ''
-    return state.google_relay_url + '?key=' + encodeURIComponent(state.google_relay_key)
+    return buildRelayEndpoint()
+  }
+
+  function parseRelayResponse(res) {
+    return res.text().then(function (text) {
+      var data = null
+      try { data = text ? JSON.parse(text) : null } catch (_e) { data = null }
+      if (!res.ok) {
+        var httpError = new Error('relay_http_' + res.status)
+        httpError.detail = data || text
+        throw httpError
+      }
+      return data
+    })
   }
 
   function relayPing() {
@@ -1158,19 +1107,24 @@
       mode: 'cors',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'ping' })
-    }).then(function (res) {
-      return res.text()
-    }).then(function (text) {
-      var data = null
-      try { data = text ? JSON.parse(text) : null } catch (_e) { data = null }
-      if (!data || data.ok !== true || data.sheet !== true) throw new Error('relay_ping')
+      body: JSON.stringify({ action: 'ping', sheet_id: state.google_sheet_id })
+    }).then(parseRelayResponse).then(function (data) {
+      if (!data || data.ok !== true) {
+        var pingError = new Error('relay_ping')
+        pingError.detail = data
+        throw pingError
+      }
+      if (data.sheet !== true) {
+        var shareError = new Error('relay_share')
+        shareError.detail = data
+        throw shareError
+      }
       return true
     })
   }
 
   // Writes one row to the relay's "Connection test" tab. This is the final
-  // end-to-end proof that the per-client relay can reach the client's Sheet.
+  // end-to-end proof that the shared relay can reach the client's Sheet.
   function relaySelfTest() {
     var endpoint = relayEndpoint()
     if (!endpoint) return Promise.reject(new Error('relay_missing'))
@@ -1182,16 +1136,17 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           kind: 'test',
+          sheet_id: state.google_sheet_id,
           checked_at: new Date().toISOString(),
           ok: true,
           message: 'Installer readiness check'
         })
-      }).then(function (res) {
-        return res.text()
-      }).then(function (text) {
-        var data = null
-        try { data = text ? JSON.parse(text) : null } catch (_e) { data = null }
-        if (!data || data.ok !== true) throw new Error('relay_test')
+      }).then(parseRelayResponse).then(function (data) {
+        if (!data || data.ok !== true) {
+          var testError = new Error('relay_test')
+          testError.detail = data
+          throw testError
+        }
         return true
       }).catch(function (error) {
         if (left <= 1) throw error
@@ -1199,65 +1154,7 @@
           .then(function () { return attempt(left - 1) })
       })
     }
-    return attempt(3)
-  }
-
-  // Opens Google's one-time "Allow" page for the private relay. The relay
-  // posts a message back after approval, so the installer can mark it ready
-  // without keeping the Google token or any seller-side access.
-  function authorizeRelayPopup() {
-    return new Promise(function (resolve, reject) {
-      var endpoint = relayEndpoint()
-      if (!endpoint) { reject(new Error('relay_missing')); return }
-      var popup = window.open(endpoint + '&action=authorize', 'salonGoogleRelay', 'width=560,height=720')
-      if (!popup) { reject(new Error('popup_blocked')); return }
-      var done = false
-      var started = Date.now()
-      // The relay page is served by Google, so the success message arrives from
-      // a script.google.com / script.googleusercontent.com origin, not ours.
-      var trustedOrigins = [
-        location.origin,
-        'https://script.google.com',
-        'https://script.googleusercontent.com'
-      ]
-      var poll = setInterval(function () {
-        if (done) return
-        if (popup.closed) {
-          finish(function () { return pingWithRetry(0) })
-        } else if (Date.now() - started > 180000) {
-          finish(function () { return Promise.reject(new Error('authorize_timeout')) }, true)
-        }
-      }, 800)
-
-      // The first ping can race Google's authorization propagation.
-      function pingWithRetry(attempt) {
-        return relayPing().catch(function (error) {
-          if (attempt >= 4) throw error
-          return new Promise(function (resolve) { setTimeout(resolve, 700) })
-            .then(function () { return pingWithRetry(attempt + 1) })
-        })
-      }
-
-      function finish(check, closePopup) {
-        if (done) return
-        done = true
-        window.removeEventListener('message', onMessage)
-        clearInterval(poll)
-        if (closePopup) { try { popup.close() } catch (_e) { /* ignore */ } }
-        Promise.resolve().then(check).then(function () { resolve(true) }, reject)
-      }
-
-      function onMessage(event) {
-        if (trustedOrigins.indexOf(String(event.origin || '')) === -1) return
-        var data = event.data || {}
-        if (!data || data.type !== 'salon-relay-authorized') return
-        // The page only posts after Google authorised the script; ping confirms
-        // it, and a transient CORS hiccup must not lose the result.
-        finish(function () { return pingWithRetry(0).catch(function () { return true }) })
-      }
-
-      window.addEventListener('message', onMessage)
-    })
+    return attempt(4)
   }
 
   function displaySalonName() {
@@ -1265,16 +1162,40 @@
     return words.map(function (word) { return word.charAt(0).toUpperCase() + word.slice(1) }).join(' ') || 'Salon'
   }
 
+  function relayDetailCode(error) {
+    var detail = error && error.detail
+    if (!detail || typeof detail !== 'object') return ''
+    return String(detail.error || detail.message || '')
+  }
+
   function googleErrorText(error) {
     var code = String((error && error.message) || error || '')
-    if (code === 'relay_template') return 'تعذّر تحميل قالب Relay من الموقع. حدّثي الصفحة أو تواصلي مع مزوّد الخدمة.'
-    if (code === 'relay_missing' || code === 'relay_ping') return 'لم يكتمل تفعيل Relay الخاص. أعيدي المحاولة من بطاقة Google.'
-    if (code === 'relay_test') return 'تم السماح للسكربت لكن تعذّر اختبار الكتابة في الجدول. أعيدي المحاولة من بطاقة Google.'
-    if (code === 'secure_random') return 'هذا المتصفح لا يدعم التوليد الآمن للمفاتيح. استخدمي Chrome أو Safari حديثًا.'
-    if (code === 'popup_blocked') return 'منع المتصفح نافذة السماح. اضغطي بطاقة Google مرة أخرى واسمحي بالنوافذ المنبثقة.'
-    if (code === 'authorize_timeout' || code === 'authorize_cancelled' || code === 'popup_closed') {
-      return 'لم تكتمل موافقة السكربت على Google. اضغطي بطاقة Google ثم Allow.'
+    var relayCode = relayDetailCode(error)
+    if (code === 'relay_config') {
+      return 'لم تُضبط إعدادات Relay في صفحة التثبيت (رابط /exec أو MASTER_KEY أو بريد Relay). تواصلي مع مزوّد الخدمة.'
     }
+    if (code === 'relay_missing') return 'لم يُنشأ جدول Google بعد. اضغطي بطاقة Google مرة أخرى.'
+    if (code === 'relay_share') return 'أُنشئ الجدول لكنه لم يُشارك بعد مع حساب Relay. تحققي من بريد Relay ثم أعيدي المحاولة.'
+    if (code === 'relay_ping') {
+      return 'تعذّر الوصول إلى Relay' + (relayCode ? ' (' + relayCode + ')' : '') + '. تأكدي أن نشر Web App هو Anyone وأن الرابط صحيح.'
+    }
+    if (code === 'relay_test') {
+      if (relayCode === 'unauthorized') {
+        return 'رفض Relay المفتاح. تأكدي أن MASTER_KEY في صفحة التثبيت يطابق RELAY_MASTER_KEY في Script Properties.'
+      }
+      if (relayCode === 'invalid_sheet') return 'معرّف الجدول غير صالح. أعيدي الربط لإنشاء جدول جديد.'
+      if (relayCode === 'relay_not_configured') return 'لم يُضبط RELAY_MASTER_KEY في Script Properties داخل Apps Script.'
+      return 'أُنشئ الجدول وشارك، لكن فشلت كتابة صف الاختبار' +
+        (relayCode ? ' (' + relayCode + ')' : '') + '. تأكدي من صلاحية حساب Relay على الجدول.'
+    }
+    if (/^relay_http_/.test(code)) {
+      return 'تعذّر الاتصال بـ Relay (HTTP ' + code.replace('relay_http_', '') + '). تحققي من نشر Web App ومن صلاحية الرابط.'
+    }
+    if (code === 'share') {
+      return 'تعذّرت مشاركة الجدول مع حساب Relay. تأكدي من تفعيل Google Drive API وأن بريد Relay صحيح.'
+    }
+    if (code === 'sheet_create') return 'تعذّر إنشاء Google Sheet. تأكدي من تفعيل Google Sheets API في Google Cloud.'
+    if (code === 'folder_create') return 'تعذّر إنشاء مجلد Drive. النسخ الاحتياطي يعمل بدونه — يمكنك المتابعة.'
     if (code === 'gis_unavailable') return 'تعذّر تحميل خدمة Google. تحققي من الاتصال ثم حاولي مرة أخرى.'
     if (code === 'access_denied' || code === 'popup_failed_to_open' || code === 'no_token') {
       return 'لم تكتمل الموافقة على Google. اضغطي الزر مرة أخرى ثم Allow.'
@@ -1282,111 +1203,78 @@
     if (code === 'invalid_scope') return 'صلاحيات Google الجديدة غير مفعّلة بعد. تواصلي مع مزوّد الخدمة لتحديث شاشة الموافقة.'
     if (code === 'origin_mismatch') return 'هذا الدومين غير مصرّح به في Google Cloud. تواصلي مع مزوّد الخدمة.'
     if (code === 'auth' || code === 'google_401') return 'انتهت صلاحية جلسة Google. اضغطي الزر مرة أخرى.'
-    if (code === 'google_403') return 'حساب Google لا يملك الصلاحية الكافية. تأكدي من تفعيل Drive و Sheets و Apps Script APIs.'
-    if (code === 'script_create' || code === 'script_version' || code === 'script_deploy') {
-      return 'تعذّر إنشاء Relay خاص داخل حسابك. تأكدي من تفعيل Apps Script API ثم أعيدي المحاولة.'
+    if (code === 'google_403') {
+      return 'رفض Google الطلب (403). تأكدي من تفعيل Google Sheets API وGoogle Drive API، وأن شاشة الموافقة تتضمن نطاقي drive.file وspreadsheets. لا حاجة لتفعيل Apps Script API.'
     }
-    return 'تعذّر تجهيز Google Sheet أو مجلد Drive أو Relay. حاولي مرة أخرى.'
-  }
-
-  function authorizeRelay() {
-    if (googleBusy) return
-    googleBusy = true
-    hideError()
-    var status = $('google-status')
-    status.textContent = 'بانتظار السماح…'
-    status.className = 'oauth-status'
-
-    authorizeRelayPopup()
-      .then(function () { return relaySelfTest() })
-      .then(function () {
-        state.google_relay_authorized = '1'
-        saveState()
-        flash('تم تفعيل مزامنة Google واختبار الكتابة في الجدول بنجاح.')
-      })
-      .catch(function (error) {
-        showError(googleErrorText(error))
-      })
-      .then(function () {
-        googleBusy = false
-        render()
-      })
+    return 'تعذّر تجهيز Google Sheet أو مشاركته مع Relay. حاولي مرة أخرى.'
   }
 
   function connectGoogle() {
     if (googleBusy) return
     hideError()
     if (!googleConfigured()) {
-      showError(googleErrorText(new Error('relay_template')))
+      showError('لم يُضبط GOOGLE_CLIENT_ID في صفحة التثبيت. تواصلي مع مزوّد الخدمة.')
+      return
+    }
+    if (!relayConfigured()) {
+      showError(googleErrorText(new Error('relay_config')))
       return
     }
     if (!validEmail(state.admin_email)) {
       showError('أدخلي البريد الإلكتروني للمديرة أولاً، ثم اربطي Google.')
       return
     }
-
-    // Second click: the Sheet and private relay already exist, only Google's
-    // one-time script "Allow" is still missing.
-    if (state.google_relay_url && state.google_relay_key) {
-      if (googleReady()) {
-        flash('Google مرتبط بالفعل — الجدول والـ Relay جاهزان.')
-        return
-      }
-      authorizeRelay()
+    if (googleReady()) {
+      flash('Google مرتبط بالفعل — الجدول مشارك مع Relay والكتابة تعمل.')
       return
     }
 
     googleBusy = true
+    state.google_relay_url = GOOGLE_RELAY_URL
+    state.google_relay_key = GOOGLE_RELAY_KEY
+    state.google_relay_email = GOOGLE_RELAY_EMAIL
+    state.google_relay_authorized = ''
+    saveState()
     var status = $('google-status')
     status.textContent = 'جارٍ الربط…'
     status.className = 'oauth-status'
 
     requestGoogleToken()
-      .then(function (token) {
-        // Resume after a reload: the files exist, only the relay is missing.
-        if (state.google_sheet_id && state.google_drive_folder_id) {
-          return createClientRelay(token, state.google_sheet_id, displaySalonName()).then(function (relay) {
-            state.google_relay_url = relay.url
-            state.google_relay_key = relay.key
-            state.google_relay_script_id = relay.scriptId
-            state.google_relay_deployment_id = relay.deploymentId
-            state.google_relay_authorized = ''
-            saveState()
-          })
+      .then(function (token) { return prepareGoogleWorkspace(token) })
+      .then(function () { return relaySelfTest() })
+      .then(function () {
+        state.google_relay_authorized = '1'
+        saveState()
+        flash('تم ربط Google بنجاح — الجدول مشارك مع Relay وكتابة الاختبار ناجحة.')
+      })
+      .catch(function (error) {
+        if (error && error.detail) {
+          try { console.warn('Google provisioning failed', error.message, error.detail) } catch (_e) { /* ignore */ }
         }
-        return createGoogleWorkspace(token)
+        showError(googleErrorText(error))
       })
       .then(function () {
         googleBusy = false
         render()
-        // The browser blocks window.open after the async provisioning work, so
-        // the manager presses the same Google card once more to open Google's
-        // one-time script "Allow" page.
-        flash('تم إنشاء الجدول والـ Relay. اضغطي بطاقة Google مرة أخيرة ثم Allow.')
-      })
-      .catch(function (error) {
-        if (error && error.detail) {
-          try { console.warn('Google provisioning failed', error.status, error.detail) } catch (_e) { /* ignore */ }
-        }
-        googleBusy = false
-        render()
-        showError(googleErrorText(error))
       })
   }
 
-  function createGoogleWorkspace(token) {
+  function prepareGoogleWorkspace(token) {
     var name = displaySalonName()
-    var sheetId = ''
-    var folderId = ''
-    var sheetLink = ''
-    var folderLink = ''
-    var accountEmail = state.admin_email
+    var sheetId = String(state.google_sheet_id || '').trim()
+    var folderId = String(state.google_drive_folder_id || '').trim()
+    var sheetLink = String(state.google_sheet_link || '').trim()
+    var folderLink = String(state.google_folder_link || '').trim()
+    var accountEmail = state.google_account_email || state.admin_email
+    var createdSheet = false
+    var createdFolder = false
 
     return googleApi('https://www.googleapis.com/oauth2/v3/userinfo', { method: 'GET' }, token)
       .then(function (me) {
         if (me && me.email) accountEmail = me.email
       }, function () { /* userinfo is optional */ })
       .then(function () {
+        if (sheetId) return null
         return googleApi('https://sheets.googleapis.com/v4/spreadsheets?fields=spreadsheetId,spreadsheetUrl', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1398,24 +1286,37 @@
               { properties: { title: 'Connection test' } }
             ]
           })
-        }, token)
+        }, token).then(function (created) {
+          sheetId = String((created && created.spreadsheetId) || '').trim()
+          sheetLink = String((created && created.spreadsheetUrl) || '').trim() ||
+            (sheetId ? 'https://docs.google.com/spreadsheets/d/' + sheetId + '/edit' : '')
+          if (!sheetId) throw new Error('sheet_create')
+          createdSheet = true
+        })
       })
-      .then(function (created) {
-        sheetId = String((created && created.spreadsheetId) || '').trim()
-        sheetLink = String((created && created.spreadsheetUrl) || '').trim() ||
-          (sheetId ? 'https://docs.google.com/spreadsheets/d/' + sheetId + '/edit' : '')
-        if (!sheetId) throw new Error('sheet_create')
+      .then(function () {
+        if (sheetId) return null
+        throw new Error('sheet_create')
+      })
+      .then(function () {
+        if (folderId) return null
+        // The branding folder is helpful but not required for backups.
         return googleApi('https://www.googleapis.com/drive/v3/files?fields=id,webViewLink', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: 'Salon Branding — ' + name, mimeType: 'application/vnd.google-apps.folder' })
-        }, token)
+        }, token).then(function (folder) {
+          folderId = String((folder && folder.id) || '').trim()
+          folderLink = String((folder && folder.webViewLink) || '').trim() ||
+            (folderId ? 'https://drive.google.com/drive/folders/' + folderId : '')
+          createdFolder = Boolean(folderId)
+        }).catch(function () {
+          // Drive folder failure must not block the Sheet or the relay test.
+          folderId = ''
+          folderLink = ''
+        })
       })
-      .then(function (folder) {
-        folderId = String((folder && folder.id) || '').trim()
-        folderLink = String((folder && folder.webViewLink) || '').trim() ||
-          (folderId ? 'https://drive.google.com/drive/folders/' + folderId : '')
-        if (!folderId) throw new Error('folder_create')
+      .then(function () {
         // Headers make the sheet readable before the first real record.
         return googleApi('https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId) + '/values:batchUpdate', {
           method: 'POST',
@@ -1428,31 +1329,34 @@
               { range: "'Connection test'!A1", values: [TEST_HEADERS] }
             ]
           })
-        }, token).catch(function () { /* optional */ })
+        }, token).catch(function () { /* headers are optional; the relay also ensures them */ })
       })
       .then(function () {
-        // The relay lives in the manager's own account and gets the Sheet id
-        // embedded in its source. No seller account is added as a collaborator.
-        return createClientRelay(token, sheetId, name)
+        return shareSheetWithRelay(token, sheetId)
       })
-      .then(function (relay) {
+      .then(function () {
         state.google_sheet_id = sheetId
         state.google_drive_folder_id = folderId
         state.google_sheet_link = sheetLink
         state.google_folder_link = folderLink
         state.google_account_email = accountEmail
-        state.google_relay_email = accountEmail
-        state.google_relay_url = relay.url
-        state.google_relay_key = relay.key
-        state.google_relay_script_id = relay.scriptId
-        state.google_relay_deployment_id = relay.deploymentId
+        state.google_relay_email = GOOGLE_RELAY_EMAIL
+        state.google_relay_url = GOOGLE_RELAY_URL
+        state.google_relay_key = GOOGLE_RELAY_KEY
         state.google_relay_authorized = ''
         saveState()
       })
       .catch(function (error) {
-        // Never leave an orphan half-created file behind.
-        if (sheetId) googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId), { method: 'DELETE' }, token).catch(function () {})
-        if (folderId) googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(folderId), { method: 'DELETE' }, token).catch(function () {})
+        // Remove files only if this attempt created them and nothing was saved
+        // yet. Once the Sheet is saved, a relay hiccup can simply be retried.
+        if (!state.google_sheet_id) {
+          if (createdSheet && sheetId) {
+            googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(sheetId), { method: 'DELETE' }, token).catch(function () {})
+          }
+          if (createdFolder && folderId) {
+            googleApi('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(folderId), { method: 'DELETE' }, token).catch(function () {})
+          }
+        }
         throw error
       })
   }
@@ -1559,9 +1463,10 @@
       google_sheet_link: state.google_sheet_link,
       google_folder_link: state.google_folder_link,
       google_account_email: state.google_account_email,
-      google_relay_email: state.google_relay_email,
-      google_relay_url: state.google_relay_url,
-      google_relay_key: state.google_relay_key
+      google_relay_email: GOOGLE_RELAY_EMAIL,
+      google_relay_url: GOOGLE_RELAY_URL,
+      google_relay_key: GOOGLE_RELAY_KEY,
+      google_relay_mode: 'shared'
     }
 
     var stop = startOverlay()

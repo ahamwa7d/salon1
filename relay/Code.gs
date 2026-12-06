@@ -3,24 +3,33 @@
  * ---------------------------------------------------------------------------
  * One shared Apps Script Web App for every client. It receives a record from
  * the salon app (browser) or from a Supabase trigger and writes it into the
- * client's own Google Sheet. The Sheet is shared with this script's account by
- * install.html, so no per-client Apps Script deployment is needed.
+ * client's own Google Sheet.
+ *
+ * Flow (install.html):
+ *   1. The browser creates the Google Sheet in the client's own account.
+ *   2. It creates a Drive folder and writes the Bookings/Expenses/
+ *      Connection test headers.
+ *   3. It shares the Sheet with the relay account (this script's owner).
+ *   4. It POSTs a test row to:
+ *          /exec?sheet=<spreadsheet id>&key=<RELAY_MASTER_KEY>
+ *      and marks Google ready only when the row is written.
  *
  * Security model
  * --------------
  * - The master key is NOT stored in this file. Put it in
  *   Project Settings -> Script properties as RELAY_MASTER_KEY.
- * - n8n builds a per-Sheet URL:
+ * - n8n stores a per-Sheet URL:
  *       ?sheet=<spreadsheet id>&sig=<HMAC-SHA256(sheet id, master key)>
  *   The signature only works for that one Sheet, so a client cannot write to
  *   another client's Sheet even if they copy their own URL.
- * - The master key itself is accepted only for admin actions (whoami/claim).
+ * - The master key itself is accepted for installer tests and the admin
+ *   whoami check. Never publish it in the client's deployed site.
  *
  * Deploy once:
  *   1. Project Settings -> Script properties -> add RELAY_MASTER_KEY.
  *   2. Deploy > New deployment > Web app.
  *      Execute as: Me   |   Who has access: Anyone
- *   3. Copy the /exec URL into n8n Config Variables as google_relay_url.
+ *   3. Copy the /exec URL into install.html (GOOGLE_RELAY_URL) and n8n.
  */
 
 var MASTER_KEY_PROPERTY = 'RELAY_MASTER_KEY'
@@ -76,8 +85,28 @@ function isWriteAuthorized_(params, data, master) {
   return safeEqual_(providedSig, hmacHex_(sheetId, master))
 }
 
-function doGet() {
-  return json_({ ok: true, service: 'salon-sheet-relay' })
+function validSheetId_(id) {
+  return /^[A-Za-z0-9_-]{20,}$/.test(String(id || '').trim())
+}
+
+function sheetAccessible_(sheetId) {
+  try {
+    SpreadsheetApp.openById(sheetId)
+    return true
+  } catch (_err) {
+    return false
+  }
+}
+
+function doGet(e) {
+  var params = (e && e.parameter) || {}
+  var out = { ok: true, service: 'salon-sheet-relay' }
+  var sheetId = String(params.sheet || '').trim()
+  if (sheetId && validSheetId_(sheetId)) {
+    out.sheet = sheetAccessible_(sheetId)
+    out.email = Session.getEffectiveUser().getEmail()
+  }
+  return json_(out)
 }
 
 function doPost(e) {
@@ -94,14 +123,11 @@ function doPost(e) {
     var master = masterKey_()
     if (!master) return json_({ ok: false, error: 'relay_not_configured' })
 
-    if (action === 'whoami' || action === 'claim') {
+    if (action === 'whoami') {
       if (!safeEqual_(String(params.key || '').trim(), master)) {
         return json_({ ok: false, error: 'unauthorized' })
       }
-      if (action === 'whoami') {
-        return json_({ ok: true, email: Session.getEffectiveUser().getEmail() })
-      }
-      return json_(claim_(data))
+      return json_({ ok: true, email: Session.getEffectiveUser().getEmail() })
     }
 
     if (!isWriteAuthorized_(params, data, master)) {
@@ -109,18 +135,27 @@ function doPost(e) {
     }
 
     var sheetId = String(params.sheet || data.sheet_id || '').trim()
-    if (!/^[A-Za-z0-9_-]{20,}$/.test(sheetId)) {
+    if (!validSheetId_(sheetId)) {
       return json_({ ok: false, error: 'invalid_sheet' })
     }
-    var ss = SpreadsheetApp.openById(sheetId)
 
-    if (String(data.kind || '') === 'test') {
-      return json_(writeTest_(ss, data))
+    // Lightweight readiness probe used by install.html before the test row.
+    if (action === 'ping') {
+      return json_({
+        ok: true,
+        sheet: sheetAccessible_(sheetId),
+        email: Session.getEffectiveUser().getEmail()
+      })
     }
-    if (String(data.kind || '') === 'expense') {
-      return json_(writeExpense_(ss, data))
+
+    var ss = SpreadsheetApp.openById(sheetId)
+    var kind = String(data.kind || '').trim()
+    if (kind === 'test') return json_(writeTest_(ss, data))
+    if (kind === 'expense') return json_(writeExpense_(ss, data))
+    if (kind === 'appointment' || kind === 'booking' || !kind) {
+      return json_(writeBooking_(ss, data))
     }
-    return json_(writeBooking_(ss, data))
+    return json_({ ok: false, error: 'invalid_kind', kind: kind })
   } catch (err) {
     return json_({ ok: false, error: String(err) })
   } finally {
@@ -136,25 +171,6 @@ function parseBody_(e) {
   } catch (_err) {
     return {}
   }
-}
-
-/**
- * Fallback used only if install.html cannot read the relay email. The Sheet is
- * briefly shared as "anyone with the link can edit"; the relay adds itself as
- * an editor and then makes the file private again.
- */
-function claim_(data) {
-  var sheetId = String(data.sheet_id || data.sheet || '').trim()
-  if (!sheetId) return { ok: false, error: 'missing_sheet' }
-  var me = Session.getEffectiveUser().getEmail()
-  var file = DriveApp.getFileById(sheetId)
-  file.addEditor(me)
-  try {
-    file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE)
-  } catch (_err) {
-    // The owner (install.html) also removes the temporary link permission.
-  }
-  return { ok: true, email: me }
 }
 
 function json_(obj) {
@@ -196,39 +212,65 @@ function upsert_(sh, key, row) {
   }
 }
 
+function text_(value, max) {
+  return String(value == null ? '' : value).trim().slice(0, max || 500)
+}
+
+function number_(value) {
+  var n = Number(value)
+  return isFinite(n) ? n : 0
+}
+
+// Keep every date column in the same Bahrain wall-clock format used by the
+// app ("YYYY-MM-DD HH:MM"). Date-only values stay date-only.
+function stamp_(value) {
+  var tz = 'Asia/Bahrain'
+  if (value === null || value === undefined || value === '') return ''
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    return Utilities.formatDate(value, tz, 'yyyy-MM-dd HH:mm')
+  }
+  var raw = String(value).trim()
+  if (!raw) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(raw)) return raw.replace('T', ' ')
+  var parsed = new Date(raw)
+  if (isNaN(parsed.getTime())) return raw.slice(0, 40)
+  return Utilities.formatDate(parsed, tz, 'yyyy-MM-dd HH:mm')
+}
+
 function writeBooking_(ss, data) {
   var sh = ensureSheet_(ss, BOOKINGS_SHEET, BOOKING_HEADERS)
   var row = [
-    data.invoice_no || '', data.created_at || '', data.appointment_date || '',
-    data.client_name || '', data.client_phone || '', data.service_ar || '',
-    data.service_en || '', data.staff || '', data.subtotal || 0,
-    data.vat || 0, data.total || 0, data.vat_number || '',
-    data.status || '', data.payment_proof || '', data.notes || ''
+    text_(data.invoice_no, 80), stamp_(data.created_at), stamp_(data.appointment_date),
+    text_(data.client_name, 120), text_(data.client_phone, 40), text_(data.service_ar, 160),
+    text_(data.service_en, 160), text_(data.staff, 120), number_(data.subtotal),
+    number_(data.vat), number_(data.total), text_(data.vat_number, 40),
+    text_(data.status, 40), text_(data.payment_proof, 500), text_(data.notes, 2000)
   ]
-  var invoice = String(data.invoice_no || '')
+  var invoice = text_(data.invoice_no, 80)
   upsert_(sh, invoice, row)
-  return { ok: true, invoice: invoice }
+  return { ok: true, sheet: BOOKINGS_SHEET, invoice: invoice }
 }
 
 function writeExpense_(ss, data) {
   var sh = ensureSheet_(ss, EXPENSES_SHEET, EXPENSE_HEADERS)
   var row = [
-    data.id || '', data.created_at || '', data.spent_at || '',
-    data.title || '', data.amount || 0, data.method || '',
-    data.staff || '', data.created_by || '', data.notes || '',
-    data.vendor_name || '', data.vendor_vat_no || '', data.invoice_no || '',
-    data.net_amount || 0, data.vat_amount || 0
+    text_(data.id, 80), stamp_(data.created_at), stamp_(data.spent_at),
+    text_(data.title, 160), number_(data.amount), text_(data.method, 40),
+    text_(data.staff, 120), text_(data.created_by, 120), text_(data.notes, 2000),
+    text_(data.vendor_name, 160), text_(data.vendor_vat_no, 40), text_(data.invoice_no, 80),
+    number_(data.net_amount), number_(data.vat_amount)
   ]
   upsert_(sh, data.id, row)
-  return { ok: true, expense: String(data.id || '') }
+  return { ok: true, sheet: EXPENSES_SHEET, expense: text_(data.id, 80) }
 }
 
 function writeTest_(ss, data) {
   var sh = ensureSheet_(ss, TEST_SHEET, TEST_HEADERS)
   sh.appendRow([
-    data.checked_at || new Date().toISOString(),
+    stamp_(data.checked_at) || stamp_(new Date()),
     data.ok === false ? 'FAILED' : 'OK',
-    data.message || ''
+    text_(data.message, 500)
   ])
-  return { ok: true, test: true }
+  return { ok: true, sheet: TEST_SHEET, test: true }
 }

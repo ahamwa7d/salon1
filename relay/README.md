@@ -1,80 +1,34 @@
-# Salon Sheet Relays
+# Salon Sheet Relay
 
-This repository carries two Apps Script relays:
+The product uses **one shared Apps Script Web App** (`relay/Code.gs`) deployed
+once in the seller's Google account. `install.html` creates the client's Sheet
+inside the client's own Google account, shares that one Sheet with the relay
+account, and writes a test row through the relay before marking Google ready.
 
-| File | Used by | Seller access to the Sheet |
+| File | Used by | Google access |
 | --- | --- | --- |
-| `relay/ClientRelay.gs` | **Default:** created automatically inside the customer's own Google account by `install.html` | **None.** The Sheet is never shared with the seller. |
-| `relay/Code.gs` | Optional shared fallback for manual/legacy installs | The seller's relay account is an editor on each Sheet. |
+| `relay/Code.gs` | **Default:** the shared Web App for every install | The relay account is an editor on each client's backup Sheet only. |
+| `relay/ClientRelay.gs` | Legacy/manual per-client relay (not used by `install.html` anymore) | None. Kept for old installs. |
 
-The one-click product uses the per-client relay. The shared relay is no longer
-required and is kept only for manual installs or recovery.
+## What `install.html` does
 
-## Per-client relay (default, automatic)
+With the client's short-lived Google token it:
 
-`install.html` does all of this with the customer's short-lived Google token:
+1. Creates the salon's Google Sheet with three tabs: `Bookings`, `Expenses`
+   and `Connection test`.
+2. Creates a Drive folder for branding and writes the tab headers.
+3. Shares **only that Sheet** with `GOOGLE_RELAY_EMAIL` using
+   `permissions.create` (`role: writer`). The relay account gets no access to
+   any other file.
+4. Sends `POST /exec?sheet=<SHEET_ID>&key=<RELAY_MASTER_KEY>` with
+   `{"kind":"test", ...}`. The relay appends a row to `Connection test`.
+5. Marks Google as **تم الربط ✓** only after the row is written.
 
-1. Creates the salon's Google Sheet and Drive folder.
-2. Creates an Apps Script project **inside the customer's own Google account**,
-   bound to that Sheet.
-3. Uploads `relay/ClientRelay.gs` after replacing:
-   - `__SHEET_ID__` — the new Sheet id;
-   - `__CLIENT_KEY__` — a random 32-byte key generated in the browser;
-   - `__INSTALLER_ORIGIN__` — the installer origin used for the success message.
-4. Creates a version and deploys it as a web app:
-   - Execute as: **User deploying the script** (`USER_DEPLOYING`);
-   - Who has access: **Anyone, even anonymous** (`ANYONE_ANONYMOUS`).
-5. Opens Google's one-time script authorisation page. The customer presses
-   **Allow** once. The popup then reports success to `install.html`.
-6. Sends the resulting `/exec` URL and key to n8n. n8n saves
-   `google_sheet_url = https://script.google.com/macros/s/<deployment>/exec?key=<key>`
-   in the customer's own Supabase project.
+The browser does **not** call `script.googleapis.com`, does not create an Apps
+Script project, and does not need the Apps Script API. The only Google Cloud
+APIs required are **Google Sheets API** and **Google Drive API**.
 
-The customer does **not** open the Apps Script editor, copy code or deploy
-anything. The only extra interaction is the second Google **Allow** prompt for
-the script itself.
-
-There is no seller relay account on the Sheet, so there is nothing for the
-seller to revoke after activation. The seller never receives the Sheet id
-alone, the per-client key, the Google access token, the client's Supabase
-`service_role` key or the admin password.
-
-### Required Google Cloud setup (seller, once)
-
-The browser calls the Apps Script API directly, so the OAuth client must be
-allowed to use it:
-
-1. Enable **Google Drive API**, **Google Sheets API** and **Apps Script API** in
-   the Google Cloud project that owns `GOOGLE_CLIENT_ID`.
-2. Add the installer origin (for example `https://salon.awj-bh.com`) to
-   **Authorised JavaScript origins**.
-3. Add these scopes to the OAuth consent screen:
-   - `https://www.googleapis.com/auth/drive.file`
-   - `https://www.googleapis.com/auth/spreadsheets`
-   - `https://www.googleapis.com/auth/script.projects`
-   - `https://www.googleapis.com/auth/script.deployments`
-4. Publish the consent screen to **Production**. Google may require
-   verification for the Apps Script scopes. While the app is in **Testing**,
-   only listed test users can install.
-
-If the customer's Google Workspace blocks anonymous web apps or Apps Script,
-the install stops with a clear error instead of silently falling back to the
-shared relay.
-
-## Optional shared relay (`Code.gs`)
-
-Use this only for a manual install or a legacy client. It is a single Apps
-Script Web App that writes each client's bookings and expenses into that
-client's **own** Sheet, which must be shared with the relay account.
-
-- n8n builds a **per-Sheet signed URL**:
-  `?sheet=<sheet id>&sig=<HMAC-SHA256(sheet id, master key)>`.
-- A signature only works for that one Sheet, so one client cannot write to
-  another client's Sheet.
-- The master key lives in Apps Script **Script properties** and in n8n Config
-  Variables. It is never committed and never sent to the browser.
-
-### One-time deployment
+## One-time relay deployment (seller)
 
 1. Open <https://script.google.com> → **New project**.
 2. Delete the sample code and paste the full contents of `relay/Code.gs`.
@@ -96,17 +50,44 @@ client's **own** Sheet, which must be shared with the relay account.
    - Who has access: **Anyone**
 6. Click **Deploy**, then **Authorize access** and press **Allow** once.
 7. Copy the **Web app URL** (it ends with `/exec`).
-8. In **n8n → the installer workflow → Config Variables**, set:
-   - `google_relay_url` = the `/exec` URL
-   - `google_relay_key` = the same key from step 3
 
-   These values stay in n8n and are never committed. n8n uses this relay only
-   when the browser does not send a per-client relay URL.
+## Fill the installer
 
-9. For a manual install, share the client's Sheet with the relay account as
-   **Editor**.
+At the top of `install.html`:
 
-### Verify the shared relay
+```js
+const GOOGLE_RELAY_URL = "https://script.google.com/macros/s/.../exec";
+const GOOGLE_RELAY_KEY = "the RELAY_MASTER_KEY value";
+const GOOGLE_RELAY_EMAIL = "the Google address that owns the relay";
+```
+
+`GOOGLE_RELAY_EMAIL` is the account shown when you open the script project. It
+must be able to receive the Sheet share. Use the exact same key as
+`RELAY_MASTER_KEY`; a mismatch is reported as `unauthorized`.
+
+> `install.html` is a public page. If the repository is public, do not commit a
+> real master key. Deploy the page privately, or use a separate install page
+> whose key you rotate after onboarding.
+
+## n8n
+
+In **n8n → the installer workflow → Config Variables**, set:
+
+- `google_relay_url` = the same `/exec` URL
+- `google_relay_key` = the same `RELAY_MASTER_KEY`
+
+n8n receives the browser's relay URL/key, but it does **not** store the master
+key in the client's database. It computes a per-Sheet signature:
+
+```
+?sheet=<sheet id>&sig=<HMAC-SHA256(sheet id, master key)>
+```
+
+and saves that URL as `google_sheet_url` in the client's Supabase settings. A
+signature only works for that one Sheet, so one client cannot write to another
+client's Sheet.
+
+## Verify the relay
 
 Open the `/exec` URL in a browser. It must return:
 
@@ -114,7 +95,7 @@ Open the `/exec` URL in a browser. It must return:
 {"ok":true,"service":"salon-sheet-relay"}
 ```
 
-Then check the relay account address (master key required):
+Check the relay account address (master key required):
 
 ```powershell
 $body = '{"action":"whoami"}'
@@ -130,13 +111,20 @@ POST .../exec?sheet=<sheet id>&sig=<signature>
 {"kind":"test","ok":true,"message":"signed write"}
 ```
 
+To test the installer path (master key, no signature):
+
+```
+POST .../exec?sheet=<sheet id>&key=<RELAY_MASTER_KEY>
+{"kind":"test","ok":true,"message":"installer test"}
+```
+
 ## Security notes
 
-- The per-client key is a capability, not the seller's master key. It only
-  opens the Sheet that is hard-coded in that client's own relay.
-- The per-client Sheet is never shared with the seller's Google account.
-- The shared fallback still makes the relay account an editor on every Sheet
-  that uses it. That is why it is no longer the default.
-- Updating a deployment (`Deploy → Manage deployments → Edit → New version`)
-  keeps the same `/exec` URL. For per-client relays, the installer creates a
-  new project instead; a failed partial install is deleted automatically.
+- The master key stays in Apps Script Script Properties, n8n Config Variables
+  and the private installer page. It is never written into the client's site.
+- The relay account is an **editor on the backup Sheet only**. The privacy and
+  terms pages disclose this and explain how to remove the share at any time.
+- The deployed `google_sheet_url` uses a per-Sheet HMAC signature, not the
+  master key.
+- Updating the relay (`Deploy → Manage deployments → Edit → New version`) keeps
+  the same `/exec` URL. After changing `Code.gs`, redeploy and re-run one test.
