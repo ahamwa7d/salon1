@@ -536,7 +536,9 @@ document.addEventListener('alpine:init', () => {
       const description = seoDesc || (ar ? info.about_ar : info.about_en) || this.t('meta_description')
       const image = info.logo_url || info.hero_image_url || 'img/og-cover.jpg'
 
-      document.title = seoTitle || (name ? name + ' · ' + this.t('site_title_suffix') : this.t('site_title_suffix'))
+      // The product name is what Google verifies against the OAuth consent
+      // screen; a salon-specific SEO title is kept as a suffix.
+      document.title = seoTitle ? 'Awj Salon System — ' + seoTitle : 'Awj Salon System'
 
       const set = (id, attr, value) => {
         const el = document.getElementById(id)

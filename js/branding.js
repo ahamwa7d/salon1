@@ -215,12 +215,9 @@
   function applyMeta(pageTitle) {
     var isAr = lang === 'ar'
     var brandName = brand()
-    var seoTitle = isAr ? info.seo_title_ar : info.seo_title_en
     var seoDesc = isAr ? info.seo_description_ar : info.seo_description_en
 
-    document.title = has(seoTitle)
-      ? pageTitle + ' · ' + seoTitle
-      : pageTitle + ' · ' + brandName
+    document.title = pageTitle + ' · Awj Salon System'
 
     if (has(seoDesc)) {
       var meta = document.querySelector('meta[name="description"]')
