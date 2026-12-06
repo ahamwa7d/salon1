@@ -55,6 +55,10 @@ jobs:
           cp index.html admin.html install.html buy.html privacy.html terms.html usage-policy.html \
              manifest.webmanifest sw.js robots.txt CNAME .nojekyll _site/
           cp -r css img js _site/
+          # The installer uploads this template into the client's own Apps Script
+          # project, so it must be served from the same origin as install.html.
+          mkdir -p _site/relay
+          cp relay/ClientRelay.gs _site/relay/ClientRelay.gs
 
           jq -cn \
             --arg url "${SUPABASE_URL}" \
