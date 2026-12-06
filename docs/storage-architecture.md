@@ -10,7 +10,7 @@
 
 | الطبقة | ما تحتفظ به | ما لا تحتفظ به |
 |---|---|---|
-| **Google Sheets** (Relay مشترك عبر Apps Script) | أرشيف الحجوزات في تبويب `Bookings`، والمصروفات في تبويب `Expenses`. كل صف يُحدَّث بـ upsert حسب `invoice_no` أو معرّف المصروف. الجدول يُنشأ تلقائياً داخل حساب العميل ويُشارَك مع حساب Relay واحد. | كلمات المرور، مفاتيح API، أكواد الموظفات |
+| **Google Sheets** (Relay خاص داخل حساب العميل عبر Apps Script) | أرشيف الحجوزات في تبويب `Bookings`، والمصروفات في تبويب `Expenses`. كل صف يُحدَّث بـ upsert حسب `invoice_no` أو معرّف المصروف. الجدول والـ Relay يُنشآن تلقائياً داخل حساب العميل، ولا يُشاركان مع حساب المزوّد. | كلمات المرور، مفاتيح API، أكواد الموظفات |
 | **Google Drive** (نطاق `drive.file`) | الشعار وصور الواجهة والنسخ الاحتياطية داخل مجلد `Salon Branding — <اسم الصالون>`. | أي بايتات صورة داخل قاعدة البيانات |
 | **Supabase** (PostgreSQL + RLS) | التراخيص، الإعدادات، الخدمات، الموظفات، الحجوزات والمصروفات التشغيلية، الأدوار/الصلاحيات، وجدول `storage_refs` الذي يحفظ معرّفات وروابط ملفات Drive/Sheets. | صور Base64، ملفات النسخ الاحتياطي نفسها، أي أسرار Google |
 
@@ -22,10 +22,10 @@
 ## 2. مسار كتابة الحجز
 
 1. المتصفح ينشئ الحجز في Supabase (أو عبر RPC للموظفة).
-2. **فوراً** يرسل المتصفح الصف إلى Relay المشترك (Apps Script) عبر `sendSheetRecord` باستخدام
-   `Content-Type: text/plain` لتجنّب CORS preflight. الرابط يحمل توقيعاً خاصاً بالجدول
-   `?sheet=<id>&sig=<HMAC-SHA256>` (بدون المفتاح الرئيسي)، والـ Relay يتحقق من التوقيع ثم يفتح
-   جدول العميل بـ `SpreadsheetApp.openById()`.
+2. **فوراً** يرسل المتصفح الصف إلى Relay الخاص بالعميل (Apps Script) عبر `sendSheetRecord` باستخدام
+   `Content-Type: text/plain` لتجنّب CORS preflight. الرابط يحمل مفتاح العميل
+   `?key=<client key>`، والـ Relay يتحقق منه ثم يفتح جدول العميل بـ `SpreadsheetApp.openById()`
+   باستخدام معرّف الجدول المضمّن في السكربت نفسه.
 3. في نفس الوقت يرسل trigger قاعدة البيانات `sync_appointment_sheet` الصف من الخادم عبر `pg_net`.
 4. إذا فشل الإرسال من المتصفح (شبكة، انقطاع، مهلة) يُحفظ الصف في **outbox** داخل `localStorage`،
    ويظهر تنبيه «تم الحفظ وسيُعاد الإرسال تلقائياً». عند فتح الإدارة لاحقاً يُعاد إرسال كل ما في
@@ -94,19 +94,20 @@
 
 ## 8. متطلبات الإعداد
 
-1. نشر Relay المشترك **مرة واحدة**: اتباع [`relay/README.md`](../relay/README.md)، ثم وضع رابط
-   `/exec` ومفتاح HMAC في متغيّرات n8n (`google_relay_url` و`google_relay_key`)، ووضع نفس المفتاح
-   في **Script properties** داخل Apps Script باسم `RELAY_MASTER_KEY`، ووضع **بريد حساب الـ Relay
-   فقط** في `GOOGLE_RELAY_EMAIL` داخل `install.html`. المفتاح لا يُنشر في أي ملف عام.
-2. `install.html` ينشئ Google Sheet ومجلد Drive داخل حساب المديرة بضغطة Allow واحدة، ويشارك الجدول
-   مع حساب الـ Relay، ويرسل معرّفات الملفات إلى n8n. يبني n8n قيمة `google_sheet_url` موقّعة
-   (`?sheet=<id>&sig=<HMAC-SHA256>`) على الخادم ويحفظها مع `google_sheet_id` و`google_drive_folder_id`.
-3. تفعيل Google Drive API وSheets API في Google Cloud، وإضافة أصل صفحة التثبيت إلى
-   **Authorised JavaScript origins**، ونشر شاشة الموافقة إلى **Production**.
-4. إدخال `GOOGLE_CLIENT_ID` في `config.js` (أو عبر متغيّر n8n `google_client_id`).
-5. تطبيق `schema.sql` على مشروع الصالون لإنشاء `storage_refs` والدوال الجديدة.
+1. تفعيل **Google Drive API** و**Google Sheets API** و**Apps Script API** في Google Cloud، وإضافة
+   أصل صفحة التثبيت إلى **Authorised JavaScript origins**، وإضافة صلاحيات
+   `drive.file` و`spreadsheets` و`script.projects` و`script.deployments` إلى شاشة الموافقة،
+   ونشرها إلى **Production** (قد تطلب Google مراجعة لصلاحيات Apps Script).
+2. `install.html` ينشئ Google Sheet ومجلد Drive داخل حساب المديرة، ثم ينشئ **مشروع Apps Script
+   خاصاً بالعميل**، يرفع إليه `relay/ClientRelay.gs` بعد تضمين معرّف الجدول ومفتاح عشوائي،
+   وينشره كتطبيق ويب. يظهر **Allow** إضافي مرة واحدة لتفويض السكربت، ثم يرسل الرابط والمفتاح
+   والمعرّفات إلى n8n. يحفظ n8n قيمة `google_sheet_url` بالشكل `?key=<client key>` مع
+   `google_sheet_id` و`google_drive_folder_id` وبريد حساب Google.
+3. إدخال `GOOGLE_CLIENT_ID` في `config.js` (أو عبر متغيّر n8n `google_client_id`).
+4. تطبيق `schema.sql` على مشروع الصالون لإنشاء `storage_refs` والدوال الجديدة.
 
-> لا يُنشر Apps Script لكل عميل. الاستثناء الوحيد هو النسخة اليدوية الاحتياطية المذكورة في
-> **الإعدادات → Google Sheets** لصالون واحد بدون المثبّت.
+> **المسار الاحتياطي اليدوي:** `relay/Code.gs` يبقى متاحاً كـ Relay مشترك لتثبيت يدوي قديم أو
+> لصالون واحد بدون المثبّت، عبر `google_relay_url` و`google_relay_key` في n8n. التثبيت الآلي
+> لا يستخدمه ولا يشارك أي جدول مع حساب المزوّد.
 
 > أسرار OAuth تبقى في `config.js` وملفات البيئة خارج Git. لا يُرفع أي مفتاح سري إلى المستودع.

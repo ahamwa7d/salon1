@@ -23,13 +23,15 @@ export const REQUIRED = [
   'github_client_secret',
   'evo_instance',
   'evo_apikey',
-  'google_client_id',
-  'google_relay_url',
-  'google_relay_key'
+  'google_client_id'
 ]
 
-/** Nice to have: empty organization_id means "first organization". */
-export const OPTIONAL = ['organization_id']
+/**
+ * Nice to have. `organization_id` empty means "first organization".
+ * The shared relay is only a manual/legacy fallback; per-client installs send
+ * their own relay URL and key in the webhook payload.
+ */
+export const OPTIONAL = ['organization_id', 'google_relay_url', 'google_relay_key']
 
 export function isPlaceholder(value) {
   const text = String(value == null ? '' : value).trim()

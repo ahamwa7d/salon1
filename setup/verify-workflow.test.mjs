@@ -76,6 +76,16 @@ test('inspectWorkflow lists every placeholder that is still missing', () => {
   assert.equal(info.missing.length, 3)
 })
 
+test('the shared relay stays optional because per-client relays are the default', () => {
+  const info = inspectWorkflow(workflow({
+    google_relay_url: 'YOUR_GOOGLE_RELAY_EXEC_URL',
+    google_relay_key: 'YOUR_GOOGLE_RELAY_KEY'
+  }))
+  assert.deepEqual(info.missing, [])
+  assert.ok(info.optional.includes('google_relay_url'))
+  assert.ok(info.optional.includes('google_relay_key'))
+})
+
 test('inspectWorkflow notices a missing Supabase OAuth credential', () => {
   const wf = workflow()
   wf.nodes = wf.nodes.map((n) => (n.name === '4. Supabase Exchange Token' ? { ...n, credentials: undefined } : n))
