@@ -312,6 +312,35 @@
   const GOOGLE_RELAY_URL = "https://script.google.com/macros/s/AKfycbzPP2gtRQNL_2YpgNnmG9TomrthA_26cNq3YZ-LD_tl09-xDEzHarO7dvpZaHnztjwR6A/exec";
   const GOOGLE_RELAY_KEY = "YOUR_RELAY_MASTER_KEY";
   const GOOGLE_RELAY_EMAIL = "Yousef_h@live.com";
+
+  // The real relay key can be supplied privately for one install:
+  //   install.html?relay_key=<RELAY_MASTER_KEY>
+  // It is kept in sessionStorage and removed from the address bar immediately,
+  // so the public page source never contains the secret. Without the private
+  // link the Google card stays "غير مهيأ".
+  var GOOGLE_RELAY_KEY_OVERRIDE = '';
+  (function () {
+    var params = null;
+    try { params = new URLSearchParams(location.search) } catch (_e) { params = null }
+    var fromUrl = params ? String(params.get('relay_key') || '').trim() : '';
+    if (fromUrl) {
+      GOOGLE_RELAY_KEY_OVERRIDE = fromUrl;
+      try { sessionStorage.setItem('salon_relay_key', fromUrl) } catch (_e) { /* ignore */ }
+      try {
+        params.delete('relay_key');
+        var qs = params.toString();
+        history.replaceState({}, document.title, location.pathname + (qs ? '?' + qs : '') + location.hash);
+      } catch (_e) { /* ignore */ }
+      return;
+    }
+    try {
+      GOOGLE_RELAY_KEY_OVERRIDE = String(sessionStorage.getItem('salon_relay_key') || '').trim();
+    } catch (_e) { GOOGLE_RELAY_KEY_OVERRIDE = ''; }
+  })();
+
+  function relayKeyValue() {
+    return String(GOOGLE_RELAY_KEY_OVERRIDE || GOOGLE_RELAY_KEY || '').trim();
+  }
 </script>
 
 <div class="shell">
@@ -845,9 +874,10 @@
   }
 
   function relayConfigured() {
+    var key = relayKeyValue()
     return GOOGLE_RELAY_URL_RE.test(String(GOOGLE_RELAY_URL || '')) &&
-      String(GOOGLE_RELAY_KEY || '').indexOf('YOUR_') !== 0 &&
-      String(GOOGLE_RELAY_KEY || '').length >= 16 &&
+      key.indexOf('YOUR_') !== 0 &&
+      key.length >= 16 &&
       validEmail(GOOGLE_RELAY_EMAIL)
   }
 
@@ -1045,7 +1075,7 @@
     if (!relayConfigured()) return ''
     var id = String(sheetId || state.google_sheet_id || '').trim()
     if (!id) return ''
-    return GOOGLE_RELAY_URL + '?sheet=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(GOOGLE_RELAY_KEY)
+    return GOOGLE_RELAY_URL + '?sheet=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(relayKeyValue())
   }
 
   // The shared relay only needs edit access to this one Sheet. Listing first
@@ -1229,7 +1259,7 @@
 
     googleBusy = true
     state.google_relay_url = GOOGLE_RELAY_URL
-    state.google_relay_key = GOOGLE_RELAY_KEY
+    state.google_relay_key = relayKeyValue()
     state.google_relay_email = GOOGLE_RELAY_EMAIL
     state.google_relay_authorized = ''
     saveState()
@@ -1340,7 +1370,7 @@
         state.google_account_email = accountEmail
         state.google_relay_email = GOOGLE_RELAY_EMAIL
         state.google_relay_url = GOOGLE_RELAY_URL
-        state.google_relay_key = GOOGLE_RELAY_KEY
+        state.google_relay_key = relayKeyValue()
         state.google_relay_authorized = ''
         saveState()
       })
@@ -1463,7 +1493,7 @@
       google_account_email: state.google_account_email,
       google_relay_email: GOOGLE_RELAY_EMAIL,
       google_relay_url: GOOGLE_RELAY_URL,
-      google_relay_key: GOOGLE_RELAY_KEY,
+      google_relay_key: relayKeyValue(),
       google_relay_mode: 'shared'
     }
 

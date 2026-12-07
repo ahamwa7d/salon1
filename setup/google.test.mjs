@@ -30,6 +30,10 @@ test('install.html creates the Sheet and shares it with the shared relay', async
   assert.match(html, /const GOOGLE_RELAY_URL = "https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec"/)
   assert.match(html, /const GOOGLE_RELAY_KEY = "YOUR_RELAY_MASTER_KEY"/)
   assert.match(html, /const GOOGLE_RELAY_EMAIL = "Yousef_h@live\.com"/)
+  // The real key can arrive in a private link and is stripped from the URL.
+  assert.match(html, /relay_key/)
+  assert.match(html, /sessionStorage\.setItem\('salon_relay_key'/)
+  assert.match(html, /function relayKeyValue\(\)/)
   // The test URL carries both the Sheet id and the master key.
   assert.match(html, /GOOGLE_RELAY_URL \+ '\?sheet=' \+ encodeURIComponent\(id\) \+ '&key='/)
   assert.match(html, /relaySelfTest/)
@@ -42,7 +46,7 @@ test('install.html creates the Sheet and shares it with the shared relay', async
   assert.match(html, /google_sheet_id:\s*state\.google_sheet_id/)
   assert.match(html, /google_drive_folder_id:\s*state\.google_drive_folder_id/)
   assert.match(html, /google_relay_url:\s*GOOGLE_RELAY_URL/)
-  assert.match(html, /google_relay_key:\s*GOOGLE_RELAY_KEY/)
+  assert.match(html, /google_relay_key:\s*relayKeyValue\(\)/)
   assert.match(html, /google_relay_email:\s*GOOGLE_RELAY_EMAIL/)
   assert.match(html, /google_relay_mode:\s*'shared'/)
   // The success screen still explains access and offers revoke links.
