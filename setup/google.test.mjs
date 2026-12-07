@@ -54,6 +54,11 @@ test('install.html creates the Sheet and shares it with the shared relay', async
   assert.match(html, /supabase\.com\/dashboard\/account\/apps/)
   assert.match(html, /myaccount\.google\.com\/permissions/)
   assert.match(html, /صلاحية كتابة/)
+  // Clicking the Google card with an incomplete form must point at the field.
+  assert.match(html, /function firstMissingField\(\)/)
+  assert.match(html, /function focusField\(id\)/)
+  assert.match(html, /flash\(missing\.message, 'error'\)/)
+  assert.match(html, /el\.focus\(\{ preventScroll: true \}\)/)
 })
 
 test('install.html never asks for a Google password', async () => {

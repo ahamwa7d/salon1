@@ -1466,6 +1466,7 @@
   }
 
   var flashTimer = null
+  var flashBox = null
   function flash(message, kind) {
     // A fixed toast, because the account cards sit far above the persistent
     // error box and a validation message must be readable where the click
@@ -1487,9 +1488,16 @@
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span></span>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span></span>'
     box.querySelector('span').textContent = message
+    // Keep one toast at a time: repeated clicks used to stack boxes that never
+    // disappeared because only the newest timer removed its own element.
+    if (flashBox && flashBox.parentNode) flashBox.parentNode.removeChild(flashBox)
+    flashBox = box
     document.body.appendChild(box)
     clearTimeout(flashTimer)
-    flashTimer = setTimeout(function () { box.remove() }, 6000)
+    flashTimer = setTimeout(function () {
+      if (box.parentNode) box.parentNode.removeChild(box)
+      if (flashBox === box) flashBox = null
+    }, 6000)
   }
 
   // ---------- launch ----------
