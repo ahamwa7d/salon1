@@ -861,8 +861,50 @@
     var box = $('launch-error')
     $('launch-error-text').textContent = message
     box.hidden = false
+    // Keep the reason visible: the account cards can be scrolled far above
+    // the error box, so a silent-looking click is usually a validation message.
+    try {
+      if (typeof box.scrollIntoView === 'function') {
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    } catch (_e) {
+      try { box.scrollIntoView() } catch (_e2) { /* ignore */ }
+    }
   }
   function hideError() { $('launch-error').hidden = true }
+
+  // The Google card sits above the form, so clicking it with empty fields used
+  // to look like a dead button. Name the first missing field, scroll to it and
+  // focus it so the next keystroke lands in the right place.
+  function firstMissingField() {
+    if (!validLicense(state.license_key)) {
+      return { id: 'license_key', message: 'أدخلي مفتاح الترخيص أولاً، ثم اربطي Google.' }
+    }
+    if (!validSlug(state.salon_slug)) {
+      return { id: 'salon_slug', message: 'اختاري معرّفاً للصالون بأحرف إنجليزية صغيرة وأرقام وشرطات، ثم اربطي Google.' }
+    }
+    if (!validEmail(state.admin_email)) {
+      return { id: 'admin_email', message: 'أدخلي البريد الإلكتروني للمديرة أولاً، ثم اربطي Google.' }
+    }
+    if (String(state.admin_password).length < 8) {
+      return { id: 'admin_password', message: 'أدخلي كلمة مرور للمديرة من 8 أحرف على الأقل، ثم اربطي Google.' }
+    }
+    if (digits(state.whatsapp).length < 7) {
+      return { id: 'whatsapp', message: 'أدخلي رقم واتساب الصالون أولاً، ثم اربطي Google.' }
+    }
+    return null
+  }
+
+  function focusField(id) {
+    var el = $(id)
+    if (!el) return
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch (_e) {
+      try { el.scrollIntoView() } catch (_e2) { /* ignore */ }
+    }
+    try { el.focus({ preventScroll: true }) } catch (_e) { try { el.focus() } catch (_e2) { /* ignore */ } }
+  }
 
   function formComplete() {
     return validLicense(state.license_key) &&
@@ -1248,8 +1290,10 @@
       showError(googleErrorText(new Error('relay_config')))
       return
     }
-    if (!validEmail(state.admin_email)) {
-      showError('أدخلي البريد الإلكتروني للمديرة أولاً، ثم اربطي Google.')
+    var missing = firstMissingField()
+    if (missing) {
+      showError(missing.message)
+      focusField(missing.id)
       return
     }
     if (googleReady()) {
