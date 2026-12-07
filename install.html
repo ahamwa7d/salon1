@@ -1283,16 +1283,21 @@
     if (googleBusy) return
     hideError()
     if (!googleConfigured()) {
-      showError('لم يُضبط GOOGLE_CLIENT_ID في صفحة التثبيت. تواصلي مع مزوّد الخدمة.')
+      var notReady = 'لم يُضبط GOOGLE_CLIENT_ID في صفحة التثبيت. تواصلي مع مزوّد الخدمة.'
+      showError(notReady)
+      flash(notReady, 'error')
       return
     }
     if (!relayConfigured()) {
-      showError(googleErrorText(new Error('relay_config')))
+      var relayMissing = googleErrorText(new Error('relay_config'))
+      showError(relayMissing)
+      flash(relayMissing, 'error')
       return
     }
     var missing = firstMissingField()
     if (missing) {
       showError(missing.message)
+      flash(missing.message, 'error')
       focusField(missing.id)
       return
     }
@@ -1461,17 +1466,26 @@
   }
 
   var flashTimer = null
-  function flash(message) {
+  function flash(message, kind) {
+    // A fixed toast, because the account cards sit far above the persistent
+    // error box and a validation message must be readable where the click
+    // happened. kind: 'ok' (default) or 'error'.
+    var isError = kind === 'error'
     var box = document.createElement('div')
-    box.className = 'notice ok'
+    box.className = 'notice ' + (isError ? 'error' : 'ok')
+    box.setAttribute('role', isError ? 'alert' : 'status')
     box.style.position = 'fixed'
     box.style.insetInline = '16px'
     box.style.top = '16px'
     box.style.zIndex = '95'
     box.style.maxWidth = '520px'
     box.style.margin = '0 auto'
-    box.style.boxShadow = '0 24px 60px -30px rgba(4,120,87,.75)'
-    box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span></span>'
+    box.style.boxShadow = isError
+      ? '0 24px 60px -30px rgba(185,28,28,.75)'
+      : '0 24px 60px -30px rgba(4,120,87,.75)'
+    box.innerHTML = isError
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span></span>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span></span>'
     box.querySelector('span').textContent = message
     document.body.appendChild(box)
     clearTimeout(flashTimer)
@@ -1717,7 +1731,9 @@
 
   function requireIntegration() {
     if (integrationReady()) return true
-    showError('لم يكتمل إعداد بوابة التنصيب بعد (معرّفات OAuth). تواصلي مع مزوّد الخدمة.')
+    var message = 'لم يكتمل إعداد بوابة التنصيب بعد (معرّفات OAuth). تواصلي مع مزوّد الخدمة.'
+    showError(message)
+    flash(message, 'error')
     return false
   }
 
