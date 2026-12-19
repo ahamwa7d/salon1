@@ -49,7 +49,7 @@ test('isPlaceholderValue recognises template values, not real settings', () => {
   for (const value of ['', 'YOUR_GITHUB_CLIENT_ID', 'https://YOUR-PROJECT.supabase.co', '%%SECRET%%', 'your-domain.com']) {
     assert.equal(isPlaceholderValue(value), true, value)
   }
-  for (const value of ['Ov23lilAW97tLXvvMobS', 'https://abc.supabase.co', '33999819', 'n8n.awj-bh.cloud']) {
+  for (const value of ['Ov23lilAW97tLXvvMobS', 'https://abc.supabase.co', '33999819', 'n8n.awj-bh.net']) {
     assert.equal(isPlaceholderValue(value), false, value)
   }
 })

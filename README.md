@@ -379,7 +379,7 @@ The licence table lives in the seller's master project, never in a client projec
 4. Attach **HTTP Basic Auth** (Supabase client ID + client secret) to **4. Supabase Exchange Token**.
    `npm run deploy:workflow` creates and links it automatically from `~/.config/salon/supabase-oauth.json`
    (never committed).
-5. Activate the workflow and keep `https://n8n.awj-bh.cloud/webhook/salon-auto-install` reachable.
+5. Activate the workflow and keep `https://n8n.awj-bh.net/webhook/salon-auto-install` reachable.
 6. Deploy the shared Sheet relay once: follow [`relay/README.md`](relay/README.md). Put its `/exec` URL,
    the same `RELAY_MASTER_KEY` and the relay account email in the three constants at the top of
    `install.html` (`GOOGLE_RELAY_URL`, `GOOGLE_RELAY_KEY`, `GOOGLE_RELAY_EMAIL`), and put the URL/key in
