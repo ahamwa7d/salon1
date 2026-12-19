@@ -279,6 +279,18 @@
     .success-actions { display: grid; gap: 9px; margin-top: 18px; }
     @media (min-width: 480px) { .success-actions { grid-template-columns: 1fr 1fr; } }
 
+    /* Keep-Alive Activation Styles */
+    #keep-alive-card {
+      margin-top: 14px;
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    #keep-alive-card hidden { display: none !important; }
+    .keep-alive-copy { font-size: 10px; color: #6c757d; }
+
+
     footer { margin-top: 26px; text-align: center; font-size: 10.5px; font-weight: 700; line-height: 1.9; color: #9ca3af; }
     footer .lock { display: inline-flex; align-items: center; gap: 5px; }
     footer svg { width: 13px; height: 13px; }
@@ -698,6 +710,21 @@
       <div class="cred">
         <div class="cred-row"><span>البريد الإلكتروني</span><b id="res-email">—</b></div>
         <div class="cred-row"><span>كلمة المرور</span><b id="res-password">—</b></div>
+      </div>
+
+      <!-- Keep-Alive Activation Card -->
+      <div class="notice info" id="keep-alive-card" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.4-3 8.2-7 9-4-.8-7-4.6-7-9V6z"/><path d="M18 13H6"/><path d="M18 18H6"/></svg>
+        <span>لتفعيل الاستيقاظ التلقائي ومنع توقف قاعدة البيانات، activate the GitHub Actions workflow:</span>
+        <ul>
+          <li>اضغطي <a href="https://github.com/<github-username>/<salon-slug>/settings/secrets/actions" target="_blank" rel="noopener noreferrer">هنا</a> للدخول إلى صفحة Secrets.</li>
+          <li>اضغطي <kbd>New secret</kbd>.</li>
+          <li>انسخي والصق الأسماء والقيم التاليتين:</li>
+          <li><b>SUPABASE_URL</b>: <i>عنوان مشروع Supabase</i></li>
+          <li><b>SUPABASE_ANON_KEY</b>: <i>مفتاح الوصول العام</i></li>
+        </ul>
+        <li>بعد التفعيل، سيقوم الـ Workflow بزيارة قاعدة البيانات كل يومين للحفاظ على نشاطها.</li>
+        </ul>
       </div>
 
       <div class="notice warn">
@@ -1614,6 +1641,11 @@
     if (!site && state.github_code) site = origin
     if (!admin && site) admin = site.replace(/\/?$/, '/') + 'admin.html'
 
+    // Determine GitHub owner/repo for the Secrets link
+    var githubOwner = state.github_username || '';
+    var githubRepo = state.custom_domain ? state.custom_domain.replace(/^https?:\/\//, '').split('/')[0] || '';
+    var secretsLink = 'https://github.com/' + (githubOwner || githubRepo) + '/settings/secrets/actions';
+
     $('res-site-url').textContent = site || '—'
     $('res-admin-url').textContent = admin || '—'
     $('res-site-open').href = site || '#'
@@ -1621,6 +1653,19 @@
     $('res-go-admin').href = admin || '#'
     $('res-go-site').href = site || 'index.html'
     $('res-email').textContent = state.admin_email
+
+    // Show Keep-Alive card and update its link
+    var keepAliveCard = $('keep-alive-card');
+    keepAliveCard.hidden = false;
+    // Update the link to use the actual owner/repo if available, fallback to generic
+    var keepAliveLink = $('keep-alive-link');
+    if (keepAliveLink) {
+      keepAliveLink.href = secretsLink;
+      // Simple fallback: if no owner/repo, show generic text
+      if (!githubOwner || !githubRepo) {
+        // The link text will just show the generic message in the card
+      }
+    }
     $('res-password').textContent = state.admin_password
 
     var sheetLink = data.google_sheet_link || state.google_sheet_link || ''
